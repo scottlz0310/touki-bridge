@@ -3,6 +3,29 @@
 use crate::chat::{Event, Session};
 use crate::error::Result;
 
+/// 相談を始める準備がどこまでできているか。先に片付けるべきものから並べる。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Readiness {
+    /// 会話の相手になる Claude Code が無い。
+    NoClaude,
+    /// 入力内容が Claude へ送られることに同意していない。
+    NoConsent,
+    /// 様式を読むための申請用総合ソフトが無い。
+    NoSoftware,
+    Ready,
+}
+
+impl Readiness {
+    pub fn of(claude: bool, consent: bool, software: bool) -> Self {
+        match (claude, consent, software) {
+            (false, _, _) => Self::NoClaude,
+            (_, false, _) => Self::NoConsent,
+            (_, _, false) => Self::NoSoftware,
+            _ => Self::Ready,
+        }
+    }
+}
+
 /// 相談の相手。
 pub trait Partner {
     fn send(&mut self, text: &str) -> Result<()>;
@@ -165,6 +188,21 @@ mod tests {
         /// 相手が捨てられたか。手元の 1 つだけが残っていれば true。
         fn dropped(&self) -> bool {
             Rc::strong_count(&self.sent) == 1
+        }
+    }
+
+    #[test]
+    fn 三つそろったときだけ相談を始められる() {
+        use Readiness::*;
+        for (claude, consent, software, expected) in [
+            (true, true, true, Ready),
+            (true, true, false, NoSoftware),
+            (true, false, true, NoConsent),
+            (true, false, false, NoConsent),
+            (false, true, true, NoClaude),
+            (false, false, false, NoClaude),
+        ] {
+            assert_eq!(Readiness::of(claude, consent, software), expected);
         }
     }
 
