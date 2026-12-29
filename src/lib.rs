@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod chat;
 pub mod conversation;
 pub mod draft;
+pub mod draft_list;
 pub mod error;
 pub mod export_reader;
 pub mod form;
