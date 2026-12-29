@@ -2,6 +2,7 @@
 
 mod linked;
 mod package;
+mod reflect;
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -9,12 +10,12 @@ pub use linked::{is_office_field, office_kind};
 
 use crate::catalog::{Catalog, Offices};
 use crate::error::{Error, Result};
-use crate::form::access::{guard, is_protected, repeat_paths};
+use crate::form::access::{guard, repeat_paths};
 use crate::form::{
     Field, Form, FormLibrary, Kind, Step, format_path, generic, parse_path, property_label,
 };
 use crate::rules::case_info::{check_payer, check_title};
-use crate::rules::{strip_controls, to_full_width, unmappable_chars, url_decode};
+use crate::rules::{strip_controls, to_full_width};
 use crate::xml::{Document, Element};
 
 /// 元のソフトが保存時に「．」を「・」へ直す欄（`SC_02_F202.ReplaceChuten` 0x4b2498）。
@@ -276,69 +277,12 @@ impl Editor<'_> {
             self.written.insert(format_path(&steps), value);
         }
     }
-
-    /// 書いた値が、元のソフトの編集画面に本当にそのまま出るかを確かめる。
-    /// 画面に出ない値は、本人が確認できず、保存のときに失われるため。
-    fn verify(&mut self, shown: &[Field]) {
-        for (path, value) in &self.written {
-            let Some(field) = shown.iter().find(|f| f.path == *path) else {
-                if !value.is_empty() {
-                    self.errors
-                        .push(format!("{path} は編集画面に表示されない欄なので書けません"));
-                }
-                continue;
-            };
-            if url_decode(value) != *value {
-                self.errors.push(format!(
-                    "{path}: 半角の「+」と、「%41」のように「%」に英数字が続く書き方は、申請用総合ソフトが画面を開くときに別の文字へ変わってしまいます。全角で書くか、別の書き方にしてください"
-                ));
-                continue;
-            }
-            let same = |s: &String| tidy(s) == tidy(value);
-            let ok = field.shown.iter().any(same) || (value.is_empty() && field.shown.is_empty());
-            if !ok {
-                let hint = match &field.kind {
-                    Kind::Choice(choices) => format!("。選べる値: {}", choices.join(" / ")),
-                    _ => String::new(),
-                };
-                self.errors.push(format!(
-                    "{path} に「{value}」を入れても編集画面に反映されません。固定の欄か、関連する選択欄（要否など）を先に変える必要がある欄です{hint}"
-                ));
-            }
-            if let Kind::Choice(choices) = &field.kind
-                && ok
-                && !value.is_empty()
-                && !choices.contains(value)
-            {
-                self.errors.push(format!(
-                    "{path} に「{value}」は選べません。選べる値: {}",
-                    choices.join(" / ")
-                ));
-            }
-            for problem in field.rules.violations(value) {
-                self.errors.push(format!("{path}: {problem}"));
-            }
-            let odd = unmappable_chars(value);
-            if !odd.is_empty() {
-                self.notes.push(format!(
-                    "{path} の「{}」は環境によって表示できない文字です。編集画面で正しく見えるか確認してください",
-                    odd.iter().collect::<String>()
-                ));
-            }
-        }
-    }
 }
 
 fn unknown_place(path: &str) -> Error {
     Error::msg(format!(
         "{path} という欄はありません。get_form の表記どおりに指定してください（繰り返し欄は add で 1 つずつ増やします）"
     ))
-}
-
-fn tidy(text: &str) -> String {
-    text.replace("\r\n", "\n")
-        .trim_matches(|c: char| c.is_ascii_whitespace())
-        .to_owned()
 }
 
 /// 選択欄は選択肢の表記に、それ以外は欄の文字種に合わせる。
@@ -422,40 +366,6 @@ fn remove_one(root: &mut Element, steps: &[Step]) -> Result<()> {
 }
 
 impl Checked {
-    fn review(&mut self, form: &Form, shown: &[Field], written: &BTreeMap<String, String>) {
-        let defaults: HashSet<(String, String)> = form
-            .fields
-            .iter()
-            .flat_map(|f| f.shown.iter().map(|v| (f.path.clone(), tidy(v))))
-            .collect();
-        for field in shown {
-            let Ok(steps) = parse_path(&field.path) else {
-                continue;
-            };
-            if is_protected(&steps) || written.contains_key(&field.path) {
-                if field.rules.required && written.get(&field.path).is_some_and(String::is_empty) {
-                    self.missing.push(field.path.clone());
-                }
-                continue;
-            }
-            let value = field.shown.iter().map(|v| tidy(v)).find(|v| !v.is_empty());
-            match value {
-                None if field.rules.required => self.missing.push(field.path.clone()),
-                None if field.rules.conditional => self.conditional.push(field.path.clone()),
-                Some(value) if matches!(field.kind, Kind::Text | Kind::Multiline) => {
-                    let sample = defaults.contains(&(field.path.clone(), value.clone()))
-                        || steps.iter().any(|s| s.index > 1)
-                        || form.field(&field.path).is_none();
-                    if sample && !is_office_field(field) && !field.path.contains("/管轄登記所/")
-                    {
-                        self.untouched.push((field.path.clone(), value));
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-
     pub fn is_complete(&self) -> bool {
         self.errors.is_empty() && self.missing.is_empty()
     }

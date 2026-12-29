@@ -15,6 +15,8 @@ use touki_bridge::xml::{Document, Element};
 const CERTIFICATE: &str = "HM0500000100001";
 /// 登記所を選ぶ欄のない様式。
 const NO_OFFICE: &str = "HM0600000100001";
+/// 入力規則や画面への出方が違う欄を並べた様式。
+const VARIED: &str = "HM0700000100001";
 const ITEM: &str = "/登記申請書/申請書情報/申請物件";
 
 const CERTIFICATE_XML: &str = "<登記申請書><申請書情報>\
@@ -27,6 +29,10 @@ const CERTIFICATE_XML: &str = "<登記申請書><申請書情報>\
     <制御情報><提出先情報識別>01</提出先情報識別><操作制御>オンライン</操作制御></制御情報>\
     </登記申請書>";
 const NO_OFFICE_XML: &str = "<申請書><本文><氏名></氏名></本文></申請書>";
+
+const VARIED_XML: &str = "<申請書><本文><必須></必須><条件></条件><見本>見本の値</見本><数量></数量>\
+    <区分>甲</区分><要否>要</要否><固定>決まり</固定><非表示></非表示><自由></自由>\
+    <明細><内容></内容></明細></本文></申請書>";
 
 /// 末端の欄をすべて入力欄として並べる画面定義。
 const INPUT_XSL: &str = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
@@ -50,6 +56,25 @@ const INPUT_XSL: &str = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w
     <option value="直接入力"><xsl:if test=". = '直接入力'"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if></option>
   </select>
 </xsl:template>
+</xsl:stylesheet>"#;
+
+const VARIED_XSL: &str = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+<xsl:output method="html"/>
+<xsl:template match="/申請書/本文"><form>
+  <input type="text" name="/申請書/本文/必須" value="{必須}" valcheck="m,z"/>
+  <input type="text" name="/申請書/本文/条件" value="{条件}" valcheck="subM"/>
+  <input type="text" name="/申請書/本文/見本" value="{見本}"/>
+  <input type="text" name="/申請書/本文/数量" value="{数量}" valcheck="h,r_1_50,mx_2"/>
+  <select name="/申請書/本文/区分">
+    <option value="甲"><xsl:if test="区分 = '甲'"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if></option>
+    <option value="乙"><xsl:if test="区分 = '乙'"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if></option>
+  </select>
+  <input type="radio" name="/申請書/本文/要否" value="要"/>
+  <input type="hidden" name="/申請書/本文/要否" value="{要否}"/>
+  <input type="text" name="/申請書/本文/固定" value="決まり"/>
+  <input type="text" name="/申請書/本文/自由" value="{自由}"/>
+  <xsl:for-each select="明細"><input type="text" name="/申請書/本文/明細[{position()}]/内容" value="{内容}"/></xsl:for-each>
+</form></xsl:template>
 </xsl:stylesheet>"#;
 
 struct Fixture {
@@ -97,17 +122,21 @@ fn write_install(dir: &Path) {
     put(
         "様式/申請書分類.xml",
         format!(
-            "<分類 リリース日=\"20260101\"><区分 名称=\"見本\"><様式 ID=\"{CERTIFICATE}\">証明書請求</様式><様式 ID=\"{NO_OFFICE}\">登記所なし</様式></区分></分類>"
+            "<分類 リリース日=\"20260101\"><区分 名称=\"見本\"><様式 ID=\"{CERTIFICATE}\">証明書請求</様式><様式 ID=\"{NO_OFFICE}\">登記所なし</様式><様式 ID=\"{VARIED}\">いろいろな欄</様式></区分></分類>"
         )
         .as_bytes(),
     );
     put("Resources/HaishiYoshikiJohoData.csv", b"0\r\n");
-    for (id, xml) in [(CERTIFICATE, CERTIFICATE_XML), (NO_OFFICE, NO_OFFICE_XML)] {
+    for (id, xml, input) in [
+        (CERTIFICATE, CERTIFICATE_XML, INPUT_XSL),
+        (NO_OFFICE, NO_OFFICE_XML, INPUT_XSL),
+        (VARIED, VARIED_XML, VARIED_XSL),
+    ] {
         let zip = archive::write(&[
             (format!("{id}.xml"), xml.into()),
             ("index.rdf".to_owned(), "<索引/>".into()),
             (format!("{id}.xsl"), "<表示/>".into()),
-            (format!("{id}Input.xsl"), INPUT_XSL.into()),
+            (format!("{id}Input.xsl"), input.into()),
         ])
         .unwrap();
         put(&format!("様式/見本/{id}.zip"), &zip);
@@ -304,5 +333,119 @@ fn 欄を書いたときだけ直接入力に切り替える() {
     ] {
         let root = application(&fixture.check(&request(CERTIFICATE, "", &values)));
         assert_eq!(text(&root, "操作制御"), expected);
+    }
+}
+
+#[test]
+fn 書いた値が編集画面に出るかと規則に合うかを確かめる() {
+    let fixture = Fixture::new();
+    let decoded = ": 半角の「+」と、「%41」のように「%」に英数字が続く書き方は、申請用総合ソフトが画面を開くときに別の文字へ変わってしまいます。全角で書くか、別の書き方にしてください";
+    for (name, value, expected) in [
+        ("自由", "そのまま", vec![]),
+        ("自由", "\n前後の改行 ", vec![]),
+        ("自由", "", vec![]),
+        ("自由", "%41", vec![decoded]),
+        ("自由", "1+1", vec![decoded]),
+        ("非表示", "", vec![]),
+        (
+            "非表示",
+            "値",
+            vec![" は編集画面に表示されない欄なので書けません"],
+        ),
+        (
+            "固定",
+            "別の値",
+            vec![
+                " に「別の値」を入れても編集画面に反映されません。固定の欄か、関連する選択欄（要否など）を先に変える必要がある欄です",
+            ],
+        ),
+        ("区分", "乙", vec![]),
+        (
+            "区分",
+            "丙",
+            vec![
+                " に「丙」を入れても編集画面に反映されません。固定の欄か、関連する選択欄（要否など）を先に変える必要がある欄です。選べる値: 甲 / 乙",
+            ],
+        ),
+        ("要否", "要", vec![]),
+        (
+            "要否",
+            "不明",
+            vec![" に「不明」は選べません。選べる値: 要"],
+        ),
+        ("数量", "５０", vec![]),
+        ("数量", "51", vec![": 1〜50 の範囲で入力してください"]),
+        (
+            "数量",
+            "多数の",
+            vec![
+                ": 使えない文字種です（半角数字・2文字以内・1〜50）",
+                ": 3文字あります（半角数字・2文字以内・1〜50）",
+                ": 1〜50 の範囲で入力してください",
+            ],
+        ),
+    ] {
+        let path = format!("/申請書/本文/{name}");
+        let expected: Vec<String> = expected.iter().map(|e| format!("{path}{e}")).collect();
+        let checked = fixture.check(&request(VARIED, "", &[(path, value)]));
+        assert_eq!(checked.errors, expected, "{name} {value:?}");
+    }
+}
+
+#[test]
+fn 環境によって表示できない文字は注意にとどめる() {
+    let fixture = Fixture::new();
+    let checked = fixture.check(&request(
+        VARIED,
+        "",
+        &[("/申請書/本文/自由".to_owned(), "𠮷野")],
+    ));
+    assert!(checked.errors.is_empty(), "{:?}", checked.errors);
+    assert_eq!(
+        checked.notes[0],
+        "/申請書/本文/自由 の「𠮷」は環境によって表示できない文字です。編集画面で正しく見えるか確認してください"
+    );
+}
+
+#[test]
+fn 未入力の欄と見本のままの欄を分けて挙げる() {
+    let fixture = Fixture::new();
+    let sample = ("見本", "見本の値");
+    let fixed = ("固定", "決まり");
+    for (values, missing, conditional, untouched, complete) in [
+        (
+            vec![],
+            vec!["必須"],
+            vec!["条件"],
+            vec![sample, fixed],
+            false,
+        ),
+        (
+            vec![("必須", ""), ("条件", "あり"), ("見本", "本人の値")],
+            vec!["必須"],
+            vec![],
+            vec![fixed],
+            false,
+        ),
+        (
+            vec![("必須", "あり")],
+            vec![],
+            vec!["条件"],
+            vec![sample, fixed],
+            true,
+        ),
+    ] {
+        let place = |name: &str| format!("/申請書/本文/{name}");
+        let values: Vec<_> = values.iter().map(|(n, v)| (place(n), *v)).collect();
+        let checked = fixture.check(&request(VARIED, "", &values));
+        let places = |names: &[&str]| names.iter().map(|n| place(n)).collect::<Vec<_>>();
+        let untouched: Vec<_> = untouched
+            .iter()
+            .map(|(n, v)| (place(n), (*v).to_owned()))
+            .collect();
+        assert_eq!(checked.missing, places(&missing), "{values:?}");
+        assert_eq!(checked.conditional, places(&conditional), "{values:?}");
+        assert_eq!(checked.untouched, untouched, "{values:?}");
+        assert_eq!(checked.is_complete(), complete, "{values:?}");
     }
 }
