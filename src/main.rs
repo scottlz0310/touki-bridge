@@ -7,7 +7,8 @@ use std::process::ExitCode;
 use touki_bridge::error::{Error, IoContext, Result};
 use touki_bridge::install::Install;
 use touki_bridge::mcp;
-use touki_bridge::tools::{Bridge, drafts_dir};
+use touki_bridge::settings::drafts_dir;
+use touki_bridge::tools::Bridge;
 use touki_bridge::ui::{self, Options, Tab};
 
 fn main() -> ExitCode {

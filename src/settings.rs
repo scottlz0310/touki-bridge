@@ -1,4 +1,4 @@
-//! アプリの設定。会話や申請の内容は保存しない。
+//! アプリの設定と、保存先の場所。設定に会話や申請の内容は含めない。
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +10,14 @@ pub fn app_dir() -> Result<PathBuf> {
     Ok(dirs::config_dir()
         .ok_or_else(|| Error::msg("設定の保存先が分かりません"))?
         .join("touki-bridge"))
+}
+
+/// 下書きの標準の保存先。
+pub fn drafts_dir() -> Result<PathBuf> {
+    Ok(dirs::document_dir()
+        .ok_or_else(|| Error::msg("ドキュメントフォルダーが分かりません"))?
+        .join("申請ブリッジ")
+        .join("下書き"))
 }
 
 /// 入力内容が Claude へ送られることに同意済みか。
@@ -32,6 +40,13 @@ pub fn save_consent(dir: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 下書きはドキュメントの専用フォルダーに置く() {
+        let dir = drafts_dir().unwrap();
+        assert!(dir.is_absolute());
+        assert!(dir.ends_with("申請ブリッジ/下書き"), "{}", dir.display());
+    }
 
     #[test]
     fn 同意は保存するまで無い扱い() {
