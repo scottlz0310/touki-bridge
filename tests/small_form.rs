@@ -4,11 +4,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use chrono::{DateTime, Local, TimeZone};
+use serde_json::json;
 use touki_bridge::archive::{self, Archive};
 use touki_bridge::catalog::{Catalog, OfficeKind, Offices};
 use touki_bridge::draft::{self, Addition, Checked, Request};
 use touki_bridge::form::FormLibrary;
 use touki_bridge::install::Install;
+use touki_bridge::tools::Bridge;
 use touki_bridge::xml::{Document, Element};
 
 /// 物件ごとに請求の種類と管轄を選べる証明書請求。元のソフトと同じ ID で特別扱いされる。
@@ -17,6 +19,8 @@ const CERTIFICATE: &str = "HM0500000100001";
 const NO_OFFICE: &str = "HM0600000100001";
 /// 入力規則や画面への出方が違う欄を並べた様式。
 const VARIED: &str = "HM0700000100001";
+/// 単独では下書きを作れない様式。
+const WITHDRAWAL: &str = "HM0800000100001";
 const ITEM: &str = "/登記申請書/申請書情報/申請物件";
 
 const CERTIFICATE_XML: &str = "<登記申請書><申請書情報>\
@@ -62,8 +66,8 @@ const VARIED_XSL: &str = r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.
 <xsl:output method="html"/>
 <xsl:template match="/申請書/本文"><form>
   <input type="text" name="/申請書/本文/必須" value="{必須}" valcheck="m,z"/>
-  <input type="text" name="/申請書/本文/条件" value="{条件}" valcheck="subM"/>
-  <input type="text" name="/申請書/本文/見本" value="{見本}"/>
+  <input type="text" name="/申請書/本文/条件" value="{条件}" valcheck="subM" title="代理人が申請するときだけ、委任を受けた人の氏名を書く"/>
+  <input type="text" name="/申請書/本文/見本" value="{見本}" title="短い説明"/>
   <input type="text" name="/申請書/本文/数量" value="{数量}" valcheck="h,r_1_50,mx_2"/>
   <select name="/申請書/本文/区分">
     <option value="甲"><xsl:if test="区分 = '甲'"><xsl:attribute name="selected">selected</xsl:attribute></xsl:if></option>
@@ -102,6 +106,11 @@ impl Fixture {
         }
     }
 
+    /// AI に渡す機能。下書きは一時フォルダーの中に作る。
+    fn bridge(&self) -> Bridge {
+        Bridge::new(Install::at(self.dir.clone()), self.dir.join("下書き")).unwrap()
+    }
+
     fn check(&self, request: &Request) -> Checked {
         draft::check(&self.library, &self.catalog, &self.offices, request).unwrap()
     }
@@ -122,7 +131,7 @@ fn write_install(dir: &Path) {
     put(
         "様式/申請書分類.xml",
         format!(
-            "<分類 リリース日=\"20260101\"><区分 名称=\"見本\"><様式 ID=\"{CERTIFICATE}\">証明書請求</様式><様式 ID=\"{NO_OFFICE}\">登記所なし</様式><様式 ID=\"{VARIED}\">いろいろな欄</様式></区分></分類>"
+            "<分類 リリース日=\"20260101\"><区分 名称=\"見本\"><様式 ID=\"{CERTIFICATE}\">証明書請求</様式><様式 ID=\"{NO_OFFICE}\">登記所なし（同時申請・書面申請・事前提出）</様式><様式 ID=\"{VARIED}\">いろいろな欄</様式><様式 ID=\"{WITHDRAWAL}\">取下書</様式></区分></分類>"
         )
         .as_bytes(),
     );
@@ -131,6 +140,7 @@ fn write_install(dir: &Path) {
         (CERTIFICATE, CERTIFICATE_XML, INPUT_XSL),
         (NO_OFFICE, NO_OFFICE_XML, INPUT_XSL),
         (VARIED, VARIED_XML, VARIED_XSL),
+        (WITHDRAWAL, NO_OFFICE_XML, INPUT_XSL),
     ] {
         let zip = archive::write(&[
             (format!("{id}.xml"), xml.into()),
@@ -141,6 +151,16 @@ fn write_install(dir: &Path) {
         .unwrap();
         put(&format!("様式/見本/{id}.zip"), &zip);
     }
+    let examples: String = ["1-1役員変更", "1-2本店移転", "2商号変更", "3目的変更"]
+        .iter()
+        .map(|name| {
+            format!("<T1><REINAME>{name}</REINAME><REIVALUE>「{name}」の文</REIVALUE></T1>")
+        })
+        .collect();
+    put(
+        "Resources/SakuseiRei.xml",
+        format!("<例><SHUBETSU><TABLEID>T1</TABLEID><SHUBETSUNAME>株式会社</SHUBETSUNAME></SHUBETSU>{examples}</例>").as_bytes(),
+    );
     // どの一覧から選ばれたかが分かるよう、登記所の名前に一覧の種類を入れる。
     for (_, _, folder, label) in OfficeKind::ALL {
         put(
@@ -448,4 +468,106 @@ fn 未入力の欄と見本のままの欄を分けて挙げる() {
         assert_eq!(checked.untouched, untouched, "{values:?}");
         assert_eq!(checked.is_complete(), complete, "{values:?}");
     }
+}
+
+/// 案件が 2 件入った書き出しファイル。
+fn two_cases(fixture: &Fixture) -> PathBuf {
+    let mut entries = Vec::new();
+    let mut export = String::from("<export><データ種類>申請データ</データ種類>");
+    for id in [CERTIFICATE, VARIED] {
+        let package = fixture.check(&request(id, "", &[])).package(now()).unwrap();
+        let outer = Archive::read(&package, "outer").unwrap();
+        let name = format!("001{id}.zip");
+        export.push_str(&format!(
+            "<申請データ><ファイル名>{name}</ファイル名><申請番号></申請番号></申請データ>"
+        ));
+        entries.push((name.clone(), outer.get(&name).unwrap().to_vec()));
+    }
+    export.push_str("</export>");
+    entries.push(("export.xml".to_owned(), export.into_bytes()));
+    let path = fixture.dir.join("書き出し.zip");
+    std::fs::write(&path, archive::write(&entries).unwrap()).unwrap();
+    path
+}
+
+/// 期待する返答の全文は `answers.txt` にある。場所と日時は実行ごとに変わるので置き換えて比べる。
+#[test]
+fn 機能ごとの返答の文章を保つ() {
+    let fixture = Fixture::new();
+    let bridge = fixture.bridge();
+    let export = two_cases(&fixture);
+    let mut answers = String::new();
+    for (name, args) in [
+        ("list_categories", json!({})),
+        ("search_procedures", json!({"query": ""})),
+        ("search_procedures", json!({"query": "zzzz"})),
+        ("get_form", json!({"procedure_id": CERTIFICATE})),
+        ("get_form", json!({"procedure_id": NO_OFFICE})),
+        ("get_form", json!({"procedure_id": WITHDRAWAL})),
+        ("get_form", json!({"procedure_id": VARIED})),
+        (
+            "get_form",
+            json!({"procedure_id": VARIED, "section": "明細"}),
+        ),
+        (
+            "get_form",
+            json!({"procedure_id": VARIED, "section": "ない"}),
+        ),
+        ("writing_examples", json!({"query": "役員"})),
+        ("writing_examples", json!({"query": ""})),
+        ("writing_examples", json!({"query": "zzzz"})),
+        ("find_office", json!({"kind": "不動産", "query": "東京"})),
+        (
+            "find_office",
+            json!({"kind": "証明サービスセンター", "query": ""}),
+        ),
+        ("find_office", json!({"kind": "不動産", "query": "zzzz"})),
+        ("find_office", json!({"kind": "x"})),
+        (
+            "check_draft",
+            json!({"procedure_id": VARIED, "title": "見本", "values": [{"path": "/申請書/本文/数量", "value": "51"}]}),
+        ),
+        (
+            "create_draft",
+            json!({"procedure_id": VARIED, "title": "見本", "values": [{"path": "/申請書/本文/数量", "value": "51"}]}),
+        ),
+        (
+            "create_draft",
+            json!({"procedure_id": VARIED, "title": "見本"}),
+        ),
+        (
+            "create_draft",
+            json!({"procedure_id": VARIED, "title": "見本", "allow_incomplete": true}),
+        ),
+        (
+            "create_draft",
+            json!({"procedure_id": CERTIFICATE, "title": "見本", "office_code": "0100", "payer_kana": "ホウムタロウ"}),
+        ),
+        ("read_export", json!({"path": export})),
+        ("read_export", json!({"path": export, "number": 2})),
+        ("how_to_import", json!({})),
+        ("zzzz", json!({})),
+    ] {
+        let answer = bridge
+            .call(name, &args)
+            .unwrap_or_else(|e| format!("（エラー）{e}"));
+        answers.push_str(&format!("### {name} {args}\n{}\n\n", answer.trim_end()));
+    }
+    let drafts: Vec<PathBuf> = std::fs::read_dir(fixture.dir.join("下書き"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    assert_eq!(drafts.len(), 2);
+    for path in drafts {
+        let shown = path.display().to_string();
+        assert!(answers.contains(&shown), "{shown}");
+        answers = answers.replace(&shown, "（下書きの場所）");
+    }
+    let export = json!(export).to_string();
+    let answers = answers.replace(&export, "\"（書き出しの場所）\"");
+    let expected = include_str!("answers.txt");
+    for (actual, expected) in answers.split("### ").zip(expected.split("### ")) {
+        assert_eq!(actual, expected);
+    }
+    assert_eq!(answers, expected);
 }
