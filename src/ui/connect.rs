@@ -1,10 +1,12 @@
 //! 外部の AI アプリから橋渡しの機能を使うための案内。
 
+use std::path::PathBuf;
+
 use eframe::egui::{self, RichText, ScrollArea};
 
 use super::theme;
 use crate::error::Result;
-use crate::registration::{Guide, guides, this_app};
+use crate::registration::{Guide, guides};
 
 pub struct Connect {
     guides: Result<Vec<Guide>>,
@@ -12,9 +14,10 @@ pub struct Connect {
 }
 
 impl Connect {
-    pub fn new() -> Self {
+    /// `app` は、登録するこのアプリの場所。
+    pub fn new(app: Result<PathBuf>) -> Self {
         Self {
-            guides: this_app().map(|exe| guides(&exe)),
+            guides: app.map(|exe| guides(&exe)),
             copied: None,
         }
     }
@@ -63,21 +66,35 @@ impl Connect {
 mod tests {
     use super::*;
     use crate::error::Error;
+    use crate::registration::this_app;
 
-    #[test]
-    fn 登録の内容を用意できなければ理由を出す() {
-        let mut connect = Connect {
-            guides: Err(Error::msg("場所が分かりません")),
-            copied: None,
-        };
+    fn shown(mut connect: Connect) -> Vec<String> {
         let mut output = egui::Context::default().run_ui(egui::RawInput::default(), |ui| {
             connect.show(ui);
         });
         output.textures_delta.clear();
-        let shown = output.shapes.iter().any(|s| {
-            matches!(&s.shape, egui::Shape::Text(t)
-                if t.galley.text() == "登録の内容を用意できません。場所が分かりません")
-        });
-        assert!(shown);
+        output
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn アプリの場所が分かれば登録の内容を分からなければ理由を出す() {
+        let app = this_app().unwrap();
+        let command = format!("codex mcp add shinsei -- \"{}\" --mcp", app.display());
+        let reason = "登録の内容を用意できません。場所が分かりません".to_owned();
+        for (app, expected, absent) in [
+            (Ok(app), &command, &reason),
+            (Err(Error::msg("場所が分かりません")), &reason, &command),
+        ] {
+            let texts = shown(Connect::new(app));
+            assert!(texts.contains(expected), "{texts:?}");
+            assert!(!texts.contains(absent), "{texts:?}");
+        }
     }
 }

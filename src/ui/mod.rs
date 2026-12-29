@@ -13,6 +13,7 @@ use eframe::egui::{self, Align, CentralPanel, Frame, Layout, Margin, Panel, Rich
 use crate::catalog::Catalog;
 use crate::error::{Error, Result};
 use crate::install::Install;
+use crate::registration::this_app;
 
 /// 画像を撮る前に描く回数。文字や配置が落ち着くのを待つ。
 const FRAMES_BEFORE_SHOT: u32 = 120;
@@ -89,7 +90,7 @@ impl App {
             consult: consult::Consult::new(options.drafts.clone()),
             drafts: drafts::Drafts::new(options.drafts),
             search: search::Search::default(),
-            connect: connect::Connect::new(),
+            connect: connect::Connect::new(this_app()),
             screenshot: options.screenshot,
             frames: 0,
         };
