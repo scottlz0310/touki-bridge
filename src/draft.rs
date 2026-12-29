@@ -1,13 +1,11 @@
-//! 下書きの組み立てと点検、申請用総合ソフトの取り込みファイルの作成。
+//! 下書きの組み立てと点検。
+
+mod package;
 
 use std::collections::{BTreeMap, HashSet};
-use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Local};
-
-use crate::archive;
 use crate::catalog::{Catalog, OfficeKind, Offices};
-use crate::error::{Error, IoContext, Result};
+use crate::error::{Error, Result};
 use crate::form::access::{guard, is_protected, repeat_paths};
 use crate::form::{
     Field, Form, FormLibrary, Kind, Step, format_path, generic, parse_path, property_label,
@@ -18,8 +16,6 @@ use crate::xml::{Document, Element};
 
 /// 元のソフトが保存時に「．」を「・」へ直す欄（`SC_02_F202.ReplaceChuten` 0x4b2498）。
 const AREA_FIELDS: [&str; 4] = ["地積", "床面積", "他管轄地積", "他管轄床面積"];
-/// 事前通知に基づく申出書だけは、一覧での申請書区分が異なる。
-const PRIOR_NOTICE_ID: &str = "HM0506000100001";
 const LAND_CERTIFICATE_ID: &str = "HM0500000100001";
 
 #[derive(Debug, Clone, Default)]
@@ -680,148 +676,4 @@ impl Checked {
     pub fn is_complete(&self) -> bool {
         self.errors.is_empty() && self.missing.is_empty()
     }
-
-    /// 申請用総合ソフトの「データの取り込み」が読むファイルを作る。
-    pub fn package(&self, now: DateTime<Local>) -> Result<Vec<u8>> {
-        if !self.errors.is_empty() {
-            return Err(Error::msg(format!(
-                "直す必要がある点が残っています:\n{}",
-                self.errors.join("\n")
-            )));
-        }
-        let id = &self.form_id;
-        let folder = "署名・送信";
-        let case = archive::write(&[
-            ("info.xml".to_owned(), self.info(now).to_xml().into_bytes()),
-            (
-                format!("{folder}/{id}.xml"),
-                self.document.to_xml().into_bytes(),
-            ),
-            (
-                format!("{folder}/index.rdf"),
-                self.index.to_xml().into_bytes(),
-            ),
-            (format!("{folder}/{id}.xsl"), self.display_xsl.clone()),
-        ])?;
-        let case_name = format!("001{id}.zip");
-        let export = tree(
-            "export",
-            vec![
-                leaf("バージョン", "1.0.0.0"),
-                leaf("データ種類", "申請データ"),
-                tree(
-                    "申請データ",
-                    vec![
-                        leaf("ファイル名", &case_name),
-                        leaf("申請番号", ""),
-                        leaf("手続ID", id),
-                    ],
-                ),
-            ],
-        );
-        let export = Document {
-            prolog: Vec::new(),
-            root: export,
-        };
-        archive::write(&[
-            ("export.xml".to_owned(), export.to_xml().into_bytes()),
-            (case_name, case),
-        ])
-    }
-
-    /// 案件 1 件分の一覧情報。処理状況は必ず「作成中」、申請番号は必ず空にする。
-    /// これにより既存の案件を上書きせず、本人が編集画面で確認するまで先へ進めない。
-    fn info(&self, now: DateTime<Local>) -> Document {
-        let updated = now.format("%Y/%m/%d %H:%M:%S").to_string();
-        let category = if self.form_id == PRIOR_NOTICE_ID {
-            "4"
-        } else {
-            "1"
-        };
-        let fields = [
-            ("UketsukeJohoList", ""),
-            ("OshiraseList", ""),
-            ("ShutokuKobunshoList", ""),
-            ("NofuJohoList", ""),
-            ("TempuFileList", ""),
-            ("TetsuzukiID", self.form_id.as_str()),
-            ("ShinseiBango", ""),
-            ("ShokaiShinseiBango", ""),
-            ("ShoriJokyoKubun", "1"),
-            ("NofuJokyoKubun", ""),
-            ("Kemmei", self.title.as_str()),
-            ("SaishuKoshinNichiji", updated.as_str()),
-            ("TotatsuNichiji", ""),
-            ("TempuFileUmuFlag", "0"),
-            ("ShomeiUmuFlag", "0"),
-            ("RenkenDoJuniBango", "0"),
-            ("RenkenIshiKakuteiFlag", "1"),
-            ("TotatsuTsuchiUmuFlag", "0"),
-            ("UketsukeNoOshiraseUmuFlag", "0"),
-            ("OshiraseUmuFlag", "0"),
-            ("HoseiNoOshiraseUmuFlag", "0"),
-            ("KobunshoUmuFlag", "0"),
-            ("NofuJohoUmuFlag", "0"),
-            ("ShinseisakiTokishoCode", self.office_code.as_str()),
-            ("ShinseisakiTokishoMeisho", self.office_name.as_str()),
-            ("UketsukeTokisho", ""),
-            ("UketsukeNengappi", ""),
-            ("UketsukeKekka", ""),
-            ("SoshinshaID", ""),
-            ("SoshinshaMei", ""),
-            ("SoshinNichiji", ""),
-            ("ShinseishoKubun", category),
-        ];
-        let case = fields
-            .iter()
-            .map(|(name, value)| leaf(name, value))
-            .collect();
-        Document {
-            prolog: Vec::new(),
-            root: tree("info", vec![tree("ShinseiAnken", case)]),
-        }
-    }
-
-    pub fn save(&self, dir: &Path, now: DateTime<Local>) -> Result<PathBuf> {
-        let bytes = self.package(now)?;
-        std::fs::create_dir_all(dir).context("下書きの保存先を作れません")?;
-        let stem = format!("{}_{}", now.format("%Y%m%d_%H%M%S"), self.form_id);
-        for serial in 1.. {
-            let name = if serial == 1 {
-                format!("{stem}.zip")
-            } else {
-                format!("{stem}_{serial}.zip")
-            };
-            let path = dir.join(name);
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-            {
-                Ok(mut file) => {
-                    use std::io::Write;
-                    file.write_all(&bytes).context("下書きを保存できません")?;
-                    return Ok(path);
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(e) => return Err(e).context("下書きを保存できません"),
-            }
-        }
-        unreachable!("番号は必ず見つかる")
-    }
-}
-
-fn leaf(name: &str, value: &str) -> Element {
-    let mut element = Element::new(name);
-    element.set_text(value);
-    element
-}
-
-fn tree(name: &str, children: Vec<Element>) -> Element {
-    let mut element = Element::new(name);
-    element.children = children
-        .into_iter()
-        .map(crate::xml::Node::Element)
-        .collect();
-    element
 }
