@@ -8,6 +8,7 @@ use chrono::{DateTime, Local};
 use crate::archive;
 use crate::catalog::{Catalog, OfficeKind, Offices};
 use crate::error::{Error, IoContext, Result};
+use crate::form::access::{guard, is_protected, repeat_paths};
 use crate::form::{
     Field, Form, FormLibrary, Kind, Step, format_path, generic, parse_path, property_label,
 };
@@ -58,20 +59,6 @@ pub struct Checked {
     /// ひな形の値のまま変えていない欄。
     pub untouched: Vec<(String, String)>,
     pub notes: Vec<String>,
-}
-
-/// 利用者や LLM が直接書き換えてはいけない場所。
-pub fn is_protected(steps: &[Step]) -> bool {
-    let second = steps.get(1).map_or("", |s| s.name.as_str());
-    let last = steps.last().map_or("", |s| s.name.as_str());
-    matches!(
-        second,
-        "申請書区分" | "申請情報" | "補正申請" | "表題情報" | "制御情報"
-    ) || second.starts_with("補正元")
-        || matches!(
-            last,
-            "提出先情報識別" | "提出先コード" | "提出先名称" | "管轄情報識別"
-        )
 }
 
 /// 登記所の選択に連動して元のソフトが埋める欄（id で見分ける）。
@@ -168,23 +155,6 @@ pub fn check(
     }
     checked.review(&form, &shown, &editor.written);
     Ok(checked)
-}
-
-pub(crate) fn repeat_paths(form: &Form) -> Result<Vec<String>> {
-    let mut lines: Vec<String> = Vec::new();
-    for path in form.fields.iter().flat_map(|f| &f.repeats) {
-        let steps = parse_path(path)?;
-        let pattern = generic(&steps);
-        if !is_protected(&steps) && !lines.contains(&pattern) {
-            lines.push(pattern);
-        }
-    }
-    for sample in &form.family.samples {
-        if !lines.contains(&sample.path) && form.places.contains(&sample.path) {
-            lines.push(sample.path.clone());
-        }
-    }
-    Ok(lines)
 }
 
 struct Editor<'a> {
@@ -580,15 +550,6 @@ fn certificate_code(item: &Element, destination: &str) -> &'static str {
     }
 }
 
-fn guard(steps: &[Step], path: &str) -> Result<()> {
-    if is_protected(steps) {
-        return Err(Error::msg(format!(
-            "{path} は申請用総合ソフトが管理する欄なので変更できません"
-        )));
-    }
-    Ok(())
-}
-
 fn unknown_place(path: &str) -> Error {
     Error::msg(format!(
         "{path} という欄はありません。get_form の表記どおりに指定してください（繰り返し欄は add で 1 つずつ増やします）"
@@ -863,24 +824,4 @@ fn tree(name: &str, children: Vec<Element>) -> Element {
         .map(crate::xml::Node::Element)
         .collect();
     element
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn 管理された欄は書けない() {
-        let cases = [
-            ("/登記申請書/申請情報/手続ID", true),
-            ("/登記申請書/補正元委任状/x", true),
-            ("/登記申請書/制御情報/提出先コード", true),
-            ("/登記申請書/制御情報/操作制御", true),
-            ("/申請書/申請内容/提出先情報識別", true),
-            ("/登記申請書/申請書情報/申請人情報/氏名", false),
-        ];
-        for (path, expected) in cases {
-            assert_eq!(is_protected(&parse_path(path).unwrap()), expected, "{path}");
-        }
-    }
 }
