@@ -6,9 +6,9 @@ use eframe::egui::{self, Align, Color32, Key, Layout, Modifiers, ScrollArea, Tex
 
 use super::theme;
 use crate::chat::{Launch, Session, find_claude};
-use crate::conversation::{Conversation, Entry};
+use crate::conversation::{Conversation, Entry, Readiness};
 use crate::error::{Error, IoContext, Result};
-use crate::settings;
+use crate::settings::{self, Consent};
 
 const EXAMPLES: [&str; 4] = [
     "住宅ローンを払い終えたので、抵当権を消したい",
@@ -20,19 +20,16 @@ const EXAMPLES: [&str; 4] = [
 pub struct Consult {
     talk: Conversation<Session>,
     claude: Option<PathBuf>,
-    settings_dir: Option<PathBuf>,
     drafts_dir: Option<PathBuf>,
-    consented: bool,
+    consent: Consent,
 }
 
 impl Consult {
     pub fn new(drafts_dir: Option<PathBuf>) -> Self {
-        let settings_dir = settings::app_dir().ok();
         Self {
             talk: Conversation::default(),
             claude: find_claude(),
-            consented: settings_dir.as_deref().is_some_and(settings::consented),
-            settings_dir,
+            consent: Consent::load(settings::app_dir().ok()),
             drafts_dir,
         }
     }
@@ -42,25 +39,25 @@ impl Consult {
     }
 
     /// 下書きが増えた可能性があれば true を返す。
-    pub fn show(&mut self, ui: &mut egui::Ui, ready: bool) -> bool {
+    pub fn show(&mut self, ui: &mut egui::Ui, software: bool) -> bool {
         let changed = self.talk.receive();
-        let can_talk = ready && self.consented && self.claude.is_some();
+        let readiness = Readiness::of(self.claude.is_some(), self.consent.given(), software);
         ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-            self.composer(ui, can_talk);
+            self.composer(ui, readiness == Readiness::Ready);
             ui.add_space(4.0);
             ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ScrollArea::vertical()
                     .auto_shrink(false)
                     .stick_to_bottom(!self.talk.entries().is_empty())
-                    .show(ui, |ui| self.conversation(ui, can_talk));
+                    .show(ui, |ui| self.conversation(ui, readiness));
             });
         });
         changed
     }
 
-    fn conversation(&mut self, ui: &mut egui::Ui, can_talk: bool) {
+    fn conversation(&mut self, ui: &mut egui::Ui, readiness: Readiness) {
         if self.talk.entries().is_empty() {
-            self.welcome(ui, can_talk);
+            self.welcome(ui, readiness);
             return;
         }
         for entry in self.talk.entries() {
@@ -91,7 +88,7 @@ impl Consult {
         }
     }
 
-    fn welcome(&mut self, ui: &mut egui::Ui, can_talk: bool) {
+    fn welcome(&mut self, ui: &mut egui::Ui, readiness: Readiness) {
         ui.add_space(12.0);
         ui.label(theme::bold("どんな手続をしたいですか", 26.0));
         ui.add_space(2.0);
@@ -103,7 +100,7 @@ impl Consult {
             "このアプリが申請を送ることはありません。内容の確認、署名、送信、納付はご自身で行います。",
         ));
         ui.add_space(12.0);
-        if self.claude.is_none() {
+        if readiness == Readiness::NoClaude {
             theme::card(theme::ALERT_SOFT).show(ui, |ui| {
                 ui.label("この PC に Claude Code が見つからないため、ここでは会話できません。");
                 ui.label("「手続を探す」はそのまま使えます。別の AI を使うときは「ほかの AI とつなぐ」を開いてください。");
@@ -113,14 +110,14 @@ impl Consult {
             });
             return;
         }
-        if !self.consented {
-            self.consent(ui);
+        if readiness == Readiness::NoConsent {
+            self.ask_consent(ui);
             return;
         }
         ui.label(theme::muted("たとえば"));
         for example in EXAMPLES {
             if ui
-                .add_enabled(can_talk, egui::Button::new(example))
+                .add_enabled(readiness == Readiness::Ready, egui::Button::new(example))
                 .clicked()
             {
                 self.talk.input = example.to_owned();
@@ -128,7 +125,7 @@ impl Consult {
         }
     }
 
-    fn consent(&mut self, ui: &mut egui::Ui) {
+    fn ask_consent(&mut self, ui: &mut egui::Ui) {
         theme::outlined_card().show(ui, |ui| {
             ui.label(theme::heading("はじめる前に"));
             ui.label(theme::body("ここに書いた内容と、下書きに入れる名前や住所などは、Anthropic 社の Claude に送られます。\
@@ -136,12 +133,10 @@ impl Consult {
             ui.label(theme::body("パスワード、暗証番号、登記識別情報、マイナンバーは書かないでください。"));
             ui.label(theme::muted("会話はこのアプリには保存されません。下書きファイルだけがドキュメントフォルダーに残ります。"));
             ui.add_space(4.0);
-            if ui.add(theme::primary_button("同意してはじめる")).clicked() {
-                let saved = self.settings_dir.as_deref().map(settings::save_consent);
-                if let Some(Err(error)) = saved {
-                    self.talk.report(error.to_string());
-                }
-                self.consented = true;
+            if ui.add(theme::primary_button("同意してはじめる")).clicked()
+                && let Err(error) = self.consent.give()
+            {
+                self.talk.report(error.to_string());
             }
         });
     }
