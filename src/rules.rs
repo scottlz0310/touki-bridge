@@ -1,5 +1,7 @@
 //! 様式の `valcheck` 属性（入力規則）の解釈と、全角・半角の変換。
 
+pub mod case_info;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Charset {
     /// 全角のみ（改行は可）

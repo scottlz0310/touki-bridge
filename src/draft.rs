@@ -11,15 +11,10 @@ use crate::error::{Error, IoContext, Result};
 use crate::form::{
     Field, Form, FormLibrary, Kind, Step, format_path, generic, parse_path, property_label,
 };
+use crate::rules::case_info::{check_payer, check_title};
 use crate::rules::{strip_controls, to_full_width, unmappable_chars, url_decode};
 use crate::xml::{Document, Element};
 
-/// 元のソフトの件名の上限（`SC_02_F202.InitializeComponent` 0x4b8a98 の `textBoxKemmei`）。
-pub const TITLE_MAX: usize = 30;
-/// 元のソフトの納付用の氏名フリガナの上限（同 `textBoxShimeiHojinDantaimei`）。
-pub const PAYER_MAX: usize = 24;
-/// 使える文字は `SC_02_F202ViewData.ShimeiHojinDantaimeiCustomValidator` 0x4e1a68 と同じ。
-const PAYER_CHARS: &str = "アイウエオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂツヅテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモヤユヨラリルレロワヲンヴ「」￥，．（）－ー／\u{3000}";
 /// 元のソフトが保存時に「．」を「・」へ直す欄（`SC_02_F202.ReplaceChuten` 0x4b2498）。
 const AREA_FIELDS: [&str; 4] = ["地積", "床面積", "他管轄地積", "他管轄床面積"];
 /// 事前通知に基づく申出書だけは、一覧での申請書区分が異なる。
@@ -686,85 +681,6 @@ fn remove_one(root: &mut Element, steps: &[Step]) -> Result<()> {
     Ok(())
 }
 
-fn check_title(title: &str, errors: &mut Vec<String>) -> String {
-    let title: String = title
-        .trim()
-        .chars()
-        .map(|c| match c {
-            '(' => '（',
-            ')' => '）',
-            ' ' => '\u{3000}',
-            other => other,
-        })
-        .collect();
-    let len = title.encode_utf16().count();
-    if len == 0 || len > TITLE_MAX {
-        errors.push(format!(
-            "件名は 1〜{TITLE_MAX} 文字にしてください（今は {len} 文字）"
-        ));
-    }
-    let bad: String = title
-        .chars()
-        .filter(|c| c.is_control() || "\\/:*?\"<>|".contains(*c))
-        .collect();
-    if !bad.is_empty() {
-        errors.push(format!("件名に使えない文字があります: {bad}"));
-    }
-    title
-}
-
-pub fn normalize_payer(name: &str) -> String {
-    to_full_width(name.trim())
-        .chars()
-        .map(|c| match c {
-            'ァ' => 'ア',
-            'ィ' => 'イ',
-            'ゥ' => 'ウ',
-            'ェ' => 'エ',
-            'ォ' => 'オ',
-            'ッ' => 'ツ',
-            'ャ' => 'ヤ',
-            'ュ' => 'ユ',
-            'ョ' => 'ヨ',
-            'ヮ' => 'ワ',
-            'ヵ' => 'カ',
-            'ヶ' => 'ケ',
-            'ａ'..='ｚ' => char::from_u32(c as u32 - 0x20).unwrap_or(c),
-            'ぁ'..='ゖ' => char::from_u32(c as u32 + 0x60).unwrap_or(c),
-            other => other,
-        })
-        // ひらがなの小書き文字も上の変換でカナの小書きになるため、もう一度そろえる。
-        .map(|c| match c {
-            'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ッ' | 'ャ' | 'ュ' | 'ョ' => {
-                char::from_u32(c as u32 + 1).unwrap_or(c)
-            }
-            other => other,
-        })
-        .collect()
-}
-
-fn check_payer(name: &str, errors: &mut Vec<String>) -> String {
-    let name = normalize_payer(name);
-    let len = name.chars().count();
-    if len > PAYER_MAX {
-        errors.push(format!(
-            "納付用の氏名フリガナは {PAYER_MAX} 文字以内にしてください（今は {len} 文字）"
-        ));
-    }
-    let bad: String = name
-        .chars()
-        .filter(|c| {
-            !PAYER_CHARS.contains(*c) && !('０'..='９').contains(c) && !('Ａ'..='Ｚ').contains(c)
-        })
-        .collect();
-    if !bad.is_empty() {
-        errors.push(format!(
-            "納付用の氏名フリガナに使えない文字があります: {bad}"
-        ));
-    }
-    name
-}
-
 impl Checked {
     fn review(&mut self, form: &Form, shown: &[Field], written: &BTreeMap<String, String>) {
         let defaults: HashSet<(String, String)> = form
@@ -952,39 +868,6 @@ fn tree(name: &str, children: Vec<Element>) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn 納付用フリガナをそろえる() {
-        let cases = [
-            ("ほうむ たろう", "ホウム　タロウ"),
-            ("ﾎｳﾑ ｼｮｳｼﾞ(ｶ", "ホウム　シヨウジ（カ"),
-            ("キャッスル", "キヤツスル"),
-            ("きゃっする", "キヤツスル"),
-            ("abc1", "ＡＢＣ１"),
-        ];
-        for (input, expected) in cases {
-            let mut errors = Vec::new();
-            assert_eq!(check_payer(input, &mut errors), expected, "{input}");
-            assert!(errors.is_empty(), "{input}: {errors:?}");
-        }
-        let mut errors = Vec::new();
-        check_payer("法務太郎", &mut errors);
-        assert_eq!(errors.len(), 1);
-    }
-
-    #[test]
-    fn 件名を点検する() {
-        for (title, count) in [
-            ("見本(1) 申請", 0),
-            ("", 1),
-            ("a/b", 1),
-            (&"あ".repeat(31), 1),
-        ] {
-            let mut errors = Vec::new();
-            check_title(title, &mut errors);
-            assert_eq!(errors.len(), count, "{title}");
-        }
-    }
 
     #[test]
     fn 管理された欄は書けない() {
