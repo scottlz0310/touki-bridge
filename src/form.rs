@@ -1,12 +1,14 @@
 //! 様式 1 つ分の定義（ひな形 XML と入力欄）を読む。
 
 pub mod access;
+mod path;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+pub use path::{Step, canonical, format_path, generic, parse_path};
 use scraper::{ElementRef, Html, Selector};
 
 use crate::archive::Archive;
@@ -15,61 +17,6 @@ use crate::install::Install;
 use crate::msxml::Stylesheet;
 use crate::rules::{Rules, url_decode};
 use crate::xml::{Document, Element};
-
-/// 1 区切り分の場所。`申請物件[2]` なら name=申請物件, index=2。
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Step {
-    pub name: String,
-    pub index: usize,
-}
-
-pub fn parse_path(path: &str) -> Result<Vec<Step>> {
-    let bad = || Error::msg(format!("場所の書き方が正しくありません: {path}"));
-    let mut steps = Vec::new();
-    for part in path.split('/').filter(|p| !p.is_empty()) {
-        let step = match part.split_once('[') {
-            Some((name, rest)) => {
-                let index = rest.strip_suffix(']').and_then(|n| n.parse().ok());
-                Step {
-                    name: name.to_owned(),
-                    index: index.filter(|n| *n >= 1).ok_or_else(bad)?,
-                }
-            }
-            None => Step {
-                name: part.to_owned(),
-                index: 1,
-            },
-        };
-        steps.push(step);
-    }
-    if steps.len() < 2 {
-        return Err(bad());
-    }
-    Ok(steps)
-}
-
-/// 比較用の正規形。1 番目の添え字は省く。
-pub fn format_path(steps: &[Step]) -> String {
-    steps
-        .iter()
-        .map(|s| {
-            if s.index == 1 {
-                format!("/{}", s.name)
-            } else {
-                format!("/{}[{}]", s.name, s.index)
-            }
-        })
-        .collect()
-}
-
-pub fn canonical(path: &str) -> Result<String> {
-    Ok(format_path(&parse_path(path)?))
-}
-
-/// 添え字を全部落とした形。繰り返し欄の「型」を表す。
-pub fn generic(steps: &[Step]) -> String {
-    steps.iter().map(|s| format!("/{}", s.name)).collect()
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Kind {
@@ -485,20 +432,6 @@ fn control_path(control: &ElementRef) -> Result<Option<(String, Vec<String>)>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn 場所の表記をそろえる() {
-        let cases = [
-            ("/甲/乙[1]/丙", Some("/甲/乙/丙")),
-            ("//甲/乙[2]", Some("/甲/乙[2]")),
-            ("/甲/乙[0]", None),
-            ("/甲/乙[x]", None),
-            ("/甲", None),
-        ];
-        for (input, expected) in cases {
-            assert_eq!(canonical(input).ok().as_deref(), expected, "{input}");
-        }
-    }
 
     #[test]
     fn 入力欄を取り出してまとめる() {
