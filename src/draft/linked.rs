@@ -1,6 +1,6 @@
 //! 元のソフトなら画面操作に連動して埋まる欄（登記所・管轄・入力方法）を、同じ規則で埋める。
 
-use super::{Editor, Request};
+use super::{Editor, Request, descend};
 use crate::catalog::{OfficeKind, Offices};
 use crate::error::Result;
 use crate::form::{Field, Form, Kind, parse_path};
@@ -189,7 +189,29 @@ impl Editor<'_> {
             }
         }
         self.errors.extend(errors);
+        self.record_filled_offices()?;
         self.set_direct_input()
+    }
+
+    /// 空と書かれた管轄を補ったら、書いた値の記録も補った値にする。
+    /// 空のままだと、編集画面との突き合わせで食い違いと見なされるため。
+    fn record_filled_offices(&mut self) -> Result<()> {
+        for (path, value) in &mut self.written {
+            let filled = ["/管轄登記所/管轄登記所コード", "/管轄登記所/管轄登記所名"]
+                .iter()
+                .any(|slot| path.ends_with(slot));
+            if filled
+                && value.is_empty()
+                && let Some(slot) = descend(
+                    &mut self.document.root,
+                    &parse_path(path)?,
+                    &self.form.places,
+                )
+            {
+                *value = slot.text();
+            }
+        }
+        Ok(())
     }
 
     /// 物件や会社の情報を自分で書くときの入力方法「直接入力」に切り替える。
