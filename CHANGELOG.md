@@ -7,12 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-29
+
 ### Added
 
 - 申請書の下書き ZIP を作成する Windows アプリと MCP サーバー。
 - Rust の品質検査、共有 lint、Codecov、Renovate、リリース用ワークフロー。
-
-### Changed
 
 ### Fixed
 
@@ -20,4 +20,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 同じ物件の削除指定が重なっても別の物件を削除せず、単一欄の複製を拒否するように修正。
 - 相対パスで指定した下書きの保存先を、画面と相談用の MCP サーバーで統一。
 
-### Removed
+[Unreleased]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/scottlz0310/touki-bridge/releases/tag/v0.1.0
