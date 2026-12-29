@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use touki_bridge::error::{Error, Result};
+use touki_bridge::error::{Error, IoContext, Result};
 use touki_bridge::install::Install;
 use touki_bridge::mcp;
 use touki_bridge::tools::{Bridge, drafts_dir};
@@ -53,7 +53,12 @@ fn parse(args: &[String]) -> Result<(Mode, Options)> {
         match arg.as_str() {
             "--screenshot" => options.screenshot = Some(PathBuf::from(value()?)),
             "--mcp" => mode = Mode::Mcp,
-            "--drafts" => options.drafts = Some(PathBuf::from(value()?)),
+            "--drafts" => {
+                options.drafts = Some(
+                    std::path::absolute(value()?)
+                        .context("下書きの保存先を絶対パスにできません")?,
+                )
+            }
             "--tab" => {
                 let name = value()?;
                 options.tab = Tab::from_name(name)
@@ -63,4 +68,22 @@ fn parse(args: &[String]) -> Result<(Mode, Options)> {
         }
     }
     Ok((mode, options))
+}
+
+#[test]
+fn 保存先を起動場所で確定して相談用の別プロセスにも渡す() {
+    let relative = "未作成の保存先/下書き";
+    let expected = std::env::current_dir().unwrap().join(relative);
+    let (_, options) = parse(&["--drafts".into(), relative.into()]).unwrap();
+    assert_eq!(options.drafts.as_ref(), Some(&expected));
+    let config = touki_bridge::chat::mcp_config("bridge.exe".as_ref(), options.drafts.as_deref());
+    let args = config["mcpServers"]["shinsei"]["args"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    let (mode, child) = parse(&args).unwrap();
+    assert!(matches!(mode, Mode::Mcp));
+    assert_eq!(std::env::temp_dir().join(child.drafts.unwrap()), expected);
 }

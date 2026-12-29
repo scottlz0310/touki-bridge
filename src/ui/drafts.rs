@@ -160,9 +160,8 @@ fn load(dir: &Path) -> Result<(Vec<Draft>, Vec<String>)> {
     let mut items = Vec::new();
     let mut problems = Vec::new();
     for path in paths.into_iter().take(LIST_LIMIT) {
-        match export_reader::read(&path).map(|mut cases| cases.pop()) {
-            Ok(Some(case)) => items.push(Draft { path, case }),
-            Ok(None) => problems.push(format!("{} は空です", path.display())),
+        match export_reader::read_draft(&path) {
+            Ok(case) => items.push(Draft { path, case }),
             Err(error) => problems.push(format!("{}: {error}", path.display())),
         }
     }
@@ -214,5 +213,44 @@ mod tests {
         let (items, problems) = load(&dir).unwrap();
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!((items.len(), problems.len()), (0, 1));
+    }
+
+    #[test]
+    fn 下書き一覧は番号のない作成中の単一案件だけに絞る() {
+        use crate::archive::write;
+        let dir = std::env::temp_dir().join(format!("touki-list-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        for (name, count, outer, inner, status) in [
+            ("draft", 1, "", "", "1"),
+            ("multi", 2, "", "", "1"),
+            ("outer", 1, "123", "", "1"),
+            ("inner", 1, "", "123", "1"),
+            ("done", 1, "", "", "2"),
+        ] {
+            let info = format!(
+                "<info><ShinseiAnken><TetsuzukiID>ID</TetsuzukiID><ShinseiBango>{inner}</ShinseiBango><ShoriJokyoKubun>{status}</ShoriJokyoKubun></ShinseiAnken></info>"
+            );
+            let case = write(&[
+                ("info.xml".into(), info.into_bytes()),
+                ("署名・送信/ID.xml".into(), b"<form/>".to_vec()),
+            ])
+            .unwrap();
+            let mut entries = Vec::new();
+            let mut export = String::from("<export><データ種類>申請データ</データ種類>");
+            for i in 0..count {
+                export.push_str(&format!("<申請データ><ファイル名>{i}.zip</ファイル名><申請番号>{outer}</申請番号></申請データ>"));
+                entries.push((format!("{i}.zip"), case.clone()));
+            }
+            export.push_str("</export>");
+            entries.push(("export.xml".into(), export.into_bytes()));
+            let path = dir.join(format!("{name}.zip"));
+            std::fs::write(&path, write(&entries).unwrap()).unwrap();
+            assert_eq!(export_reader::read(&path).unwrap().len(), count);
+        }
+        let (items, problems) = load(&dir).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].path, dir.join("draft.zip"));
+        assert_eq!(problems.len(), 4);
     }
 }

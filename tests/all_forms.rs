@@ -375,3 +375,55 @@ fn 取下書は断る() {
     let error = draft::check(&fixture.library, &fixture.catalog, &fixture.offices, &r);
     assert!(error.err().unwrap().to_string().contains("取下"));
 }
+
+#[test]
+fn 同じ物件の削除指定は一度だけ適用する() {
+    let Some(fixture) = Fixture::new() else {
+        return;
+    };
+    for (first, duplicate, remaining) in [("", "[1]", "2"), ("[2]", "[2]", "1")] {
+        let mut r = request(
+            "HM0500000100001",
+            &[
+                (&format!("{ITEM}/通数"), "1"),
+                (&format!("{ITEM}[2]/通数"), "2"),
+                (&format!("{ITEM}[3]/通数"), "3"),
+            ],
+        );
+        r.add = (0..2)
+            .map(|_| draft::Addition {
+                path: ITEM.into(),
+                like: String::new(),
+            })
+            .collect();
+        r.remove = vec![format!("{ITEM}{first}"), format!("{ITEM}{duplicate}")];
+        let case = fixture.read_back(&r);
+        assert_eq!(value(&case, &format!("{ITEM}/通数")), remaining);
+        assert_eq!(value(&case, &format!("{ITEM}[2]/通数")), "3");
+        assert_eq!(value(&case, &format!("{ITEM}[3]/通数")), "");
+    }
+}
+
+#[test]
+fn 単一の欄とその親は増やせない() {
+    let Some(fixture) = Fixture::new() else {
+        return;
+    };
+    for path in [
+        "/登記申請書/申請書情報/申請人情報/氏名",
+        "/登記申請書/申請書情報/申請人情報",
+        "/登記申請書/申請書情報",
+    ] {
+        let mut r = request("HM0500000100001", &[]);
+        r.add.push(draft::Addition {
+            path: path.into(),
+            like: String::new(),
+        });
+        let checked = fixture.check(&r);
+        assert!(
+            checked.errors.iter().any(|e| e.contains("増やせません")),
+            "{path}: {:?}",
+            checked.errors
+        );
+    }
+}

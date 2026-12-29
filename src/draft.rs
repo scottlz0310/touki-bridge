@@ -175,6 +175,23 @@ pub fn check(
     Ok(checked)
 }
 
+pub(crate) fn repeat_paths(form: &Form) -> Result<Vec<String>> {
+    let mut lines: Vec<String> = Vec::new();
+    for path in form.fields.iter().flat_map(|f| &f.repeats) {
+        let steps = parse_path(path)?;
+        let pattern = generic(&steps);
+        if !is_protected(&steps) && !lines.contains(&pattern) {
+            lines.push(pattern);
+        }
+    }
+    for sample in &form.family.samples {
+        if !lines.contains(&sample.path) && form.places.contains(&sample.path) {
+            lines.push(sample.path.clone());
+        }
+    }
+    Ok(lines)
+}
+
 struct Editor<'a> {
     form: &'a Form,
     document: Document,
@@ -199,6 +216,15 @@ impl Editor<'_> {
             return Ok(());
         };
         let known = generic(&steps);
+        let invalid = || {
+            Error::msg(format!(
+                "{} は増やせません。get_form で「増やせる欄」と like に使える種類を確認してください",
+                addition.path
+            ))
+        };
+        if !repeat_paths(self.form)?.contains(&known) {
+            return Err(invalid());
+        }
         let matches = |e: &Element| {
             addition.like.is_empty() || property_label(e).as_ref() == Some(&addition.like)
         };
@@ -218,13 +244,7 @@ impl Editor<'_> {
                     .find(|s| s.path == known && matches(&s.element))
                     .map(|s| s.element.clone())
             });
-        let Some(source) = source else {
-            return Err(Error::msg(format!(
-                "{} は増やせません。get_form で「増やせる欄」と like に使える種類を確認してください",
-                addition.path
-            )));
-        };
-        insert_after_siblings(parent, source);
+        insert_after_siblings(parent, source.ok_or_else(invalid)?);
         Ok(())
     }
 
@@ -293,7 +313,11 @@ impl Editor<'_> {
         let mut targets = Vec::new();
         for path in paths {
             match parse_path(path).and_then(|s| guard(&s, path).map(|()| s)) {
-                Ok(steps) => targets.push(steps),
+                Ok(steps) => {
+                    if !targets.contains(&steps) {
+                        targets.push(steps);
+                    }
+                }
                 Err(error) => self.errors.push(error.to_string()),
             }
         }

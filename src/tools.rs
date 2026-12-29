@@ -10,7 +10,7 @@ use crate::catalog::{Catalog, Example, OfficeKind, Offices, Procedure, examples}
 use crate::draft::{self, Addition, Checked, Request, is_office_field, is_protected};
 use crate::error::{Error, Result};
 use crate::export_reader;
-use crate::form::{Field, Form, FormLibrary, Kind, generic, parse_path};
+use crate::form::{Field, Form, FormLibrary, Kind, parse_path};
 use crate::install::Install;
 
 const SEARCH_LIMIT: usize = 25;
@@ -134,19 +134,7 @@ impl Bridge {
     }
 
     fn describe_repeats(&self, form: &Form, out: &mut String) -> Result<()> {
-        let mut lines: Vec<String> = Vec::new();
-        for path in form.fields.iter().flat_map(|f| &f.repeats) {
-            let steps = parse_path(path)?;
-            let pattern = generic(&steps);
-            if !is_protected(&steps) && !lines.contains(&pattern) {
-                lines.push(pattern);
-            }
-        }
-        for sample in &form.family.samples {
-            if !lines.contains(&sample.path) && form.places.contains(&sample.path) {
-                lines.push(sample.path.clone());
-            }
-        }
+        let lines = draft::repeat_paths(form)?;
         if lines.is_empty() {
             return Ok(());
         }

@@ -9,6 +9,7 @@ use crate::form::parse_path;
 use crate::xml::{Document, Element};
 
 pub struct Case {
+    draft: bool,
     pub title: String,
     pub procedure_id: String,
     pub procedure_name: String,
@@ -57,6 +58,16 @@ pub fn read(path: &Path) -> Result<Vec<Case>> {
     parse(&bytes)
 }
 
+pub(crate) fn read_draft(path: &Path) -> Result<Case> {
+    let cases = read(path)?;
+    match <[Case; 1]>::try_from(cases) {
+        Ok([case]) if case.draft => Ok(case),
+        _ => Err(Error::msg(
+            "申請番号のない作成中の案件が 1 件だけ入った ZIP を選んでください",
+        )),
+    }
+}
+
 pub fn parse(bytes: &[u8]) -> Result<Vec<Case>> {
     let outer = Archive::read(bytes, "書き出しファイル")?;
     if outer.get("export.xml").is_none() {
@@ -83,12 +94,22 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Case>> {
             let data = outer
                 .get(&name)
                 .ok_or_else(|| Error::msg(format!("書き出しファイルの中に {name} がありません")))?;
-            read_case(&Archive::read(data, &name)?)
+            read_case(&Archive::read(data, &name)?, entry)
         })
         .collect()
 }
 
-fn read_case(archive: &Archive) -> Result<Case> {
+fn unique_child<'a>(parent: &'a Element, name: &str) -> Option<&'a Element> {
+    let mut matches = parent.elements().filter(|e| e.name == name);
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first)
+}
+
+fn has_value(parent: &Element, name: &str, expected: &str) -> bool {
+    unique_child(parent, name).is_some_and(|e| e.is_leaf() && e.text() == expected)
+}
+
+fn read_case(archive: &Archive, entry: &Element) -> Result<Case> {
     let info = Document::parse(&archive.text("info.xml")?)?;
     let get = |name: &str| info.root.find(name).map(Element::text).unwrap_or_default();
     let procedure_id = get("TetsuzukiID");
@@ -101,6 +122,10 @@ fn read_case(archive: &Archive) -> Result<Case> {
     let known = ["info.xml", main.as_str(), "署名・送信/index.rdf"];
     let xsl = format!("署名・送信/{procedure_id}.xsl");
     Ok(Case {
+        draft: has_value(entry, "申請番号", "")
+            && unique_child(&info.root, "ShinseiAnken").is_some_and(|case| {
+                has_value(case, "ShinseiBango", "") && has_value(case, "ShoriJokyoKubun", "1")
+            }),
         title: get("Kemmei"),
         procedure_name: form
             .root
