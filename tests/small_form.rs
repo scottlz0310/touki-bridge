@@ -270,6 +270,32 @@ fn 管轄が空なら宛先で補い書いてあれば一覧の名前を入れ�
 }
 
 #[test]
+fn 管轄に空文字を書いたら書かないときと同じに補う() {
+    let fixture = Fixture::new();
+    for (office, column, expected) in [
+        ("0100", "管轄登記所コード", ["0100", "不動産甲", "01"]),
+        ("0100", "管轄登記所名", ["0100", "不動産甲", "01"]),
+        ("", "管轄登記所コード", ["", "", "01"]),
+    ] {
+        let path = format!("{ITEM}/管轄登記所/{column}");
+        let written = fixture.check(&request(CERTIFICATE, office, &[(path, "")]));
+        assert_eq!(
+            jurisdictions(&application(&written)),
+            [expected],
+            "{office} {column}"
+        );
+    }
+
+    // 補った結果と違う名前を書いたときは、これまでどおり知らせる。
+    let path = format!("{ITEM}/管轄登記所/管轄登記所名");
+    let errors = fixture
+        .check(&request(CERTIFICATE, "0100", &[(path, "別の登記所")]))
+        .errors;
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("編集画面に反映されません"), "{errors:?}");
+}
+
+#[test]
 fn 一覧にない登記所とセンターは断る() {
     let fixture = Fixture::new();
     let jurisdiction = format!("{ITEM}/管轄登記所/管轄登記所コード");
