@@ -1,5 +1,7 @@
 //! 様式 1 つ分の定義（ひな形 XML と入力欄）を読む。
 
+pub mod access;
+
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

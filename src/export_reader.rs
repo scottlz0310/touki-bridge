@@ -3,8 +3,8 @@
 use std::path::Path;
 
 use crate::archive::Archive;
-use crate::draft::is_protected;
 use crate::error::{Error, IoContext, Result};
+use crate::form::access::is_protected;
 use crate::form::parse_path;
 use crate::xml::{Document, Element};
 

@@ -7,9 +7,10 @@ use chrono::Local;
 use serde_json::{Value, json};
 
 use crate::catalog::{Catalog, Example, OfficeKind, Offices, Procedure, examples};
-use crate::draft::{self, Addition, Checked, Request, is_office_field, is_protected};
+use crate::draft::{self, Addition, Checked, Request, is_office_field};
 use crate::error::{Error, Result};
 use crate::export_reader;
+use crate::form::access::{is_protected, repeat_paths};
 use crate::form::{Field, Form, FormLibrary, Kind, parse_path};
 use crate::install::Install;
 
@@ -134,7 +135,7 @@ impl Bridge {
     }
 
     fn describe_repeats(&self, form: &Form, out: &mut String) -> Result<()> {
-        let lines = draft::repeat_paths(form)?;
+        let lines = repeat_paths(form)?;
         if lines.is_empty() {
             return Ok(());
         }
