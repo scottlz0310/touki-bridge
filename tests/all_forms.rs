@@ -1,5 +1,6 @@
 //! 本物の様式ファイルを使う点検。申請用総合ソフトが無い PC では何もしない。
 
+use chrono::Local;
 use touki_bridge::archive::Archive;
 use touki_bridge::catalog::{Catalog, Offices};
 use touki_bridge::draft::{self, Request, is_office_field};
@@ -43,7 +44,7 @@ fn sample(field: &Field) -> String {
 fn すべての様式を読み込んで下書きにできる() {
     let Ok(install) = Install::find() else { return };
     let catalog = Catalog::load(&install).unwrap();
-    let offices = Offices::load(&install).unwrap();
+    let offices = Offices::load(&install, Local::now().date_naive()).unwrap();
     let ids: Vec<&str> = catalog
         .procedures
         .iter()
@@ -150,7 +151,7 @@ impl Fixture {
         let install = Install::find().ok()?;
         Some(Self {
             catalog: Catalog::load(&install).unwrap(),
-            offices: Offices::load(&install).unwrap(),
+            offices: Offices::load(&install, Local::now().date_naive()).unwrap(),
             library: FormLibrary::new(install).unwrap(),
         })
     }

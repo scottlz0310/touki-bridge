@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::Local;
+use chrono::NaiveDate;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::archive::decode_text;
@@ -199,8 +199,9 @@ pub struct Offices {
 }
 
 impl Offices {
-    pub fn load(install: &Install) -> Result<Self> {
-        let today = Local::now().format("%Y%m%d").to_string();
+    /// `today` に有効な登記所と証明サービスセンターだけを読む。
+    pub fn load(install: &Install, today: NaiveDate) -> Result<Self> {
+        let today = today.format("%Y%m%d").to_string();
         let mut lists = HashMap::new();
         for (kind, _, dir, _) in OfficeKind::ALL {
             let text = read_text(

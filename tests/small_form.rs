@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use chrono::{DateTime, Local, TimeZone};
+use chrono::{DateTime, Local, NaiveDate, TimeZone};
 use serde_json::json;
 use touki_bridge::archive::{self, Archive};
 use touki_bridge::catalog::{Catalog, OfficeKind, Offices};
@@ -90,6 +90,12 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::on(2026, 1, 1)
+    }
+
+    /// 登記所の一覧を、指定した日に有効なものにする。
+    fn on(year: i32, month: u32, day: u32) -> Self {
+        let today = NaiveDate::from_ymd_opt(year, month, day).unwrap();
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
             "touki-small-{}-{}",
@@ -100,7 +106,7 @@ impl Fixture {
         let install = Install::at(dir.clone());
         Self {
             catalog: Catalog::load(&install).unwrap(),
-            offices: Offices::load(&install).unwrap(),
+            offices: Offices::load(&install, today).unwrap(),
             library: FormLibrary::new(install).unwrap(),
             dir,
         }
@@ -348,6 +354,16 @@ fn 証明サービスセンターを選ぶと受け持ちの登記所になる()
         fixture.check(&r).errors,
         ["見本センター の証明書は登記所コード 0101 が受け持ちます。office_code は空にしてください"]
     );
+}
+
+#[test]
+fn 取り扱いが始まる日から証明サービスセンターを選べる() {
+    for (day, usable) in [((2013, 12, 31), false), ((2014, 1, 1), true)] {
+        let mut r = request(CERTIFICATE, "", &[]);
+        r.service_center_code = "010001".to_owned();
+        let errors = Fixture::on(day.0, day.1, day.2).check(&r).errors;
+        assert_eq!(errors.is_empty(), usable, "{day:?} {errors:?}");
+    }
 }
 
 #[test]
