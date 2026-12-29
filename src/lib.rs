@@ -3,6 +3,7 @@
 pub mod archive;
 pub mod catalog;
 pub mod chat;
+pub mod conversation;
 pub mod draft;
 pub mod error;
 pub mod export_reader;
