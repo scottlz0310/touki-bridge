@@ -97,7 +97,7 @@ impl Stylesheet {
             processor.transform().map_err(&err)?;
             let output = processor.output().map_err(&err)?;
             let html = BSTR::try_from(&output).map_err(&err)?;
-            Ok(url_decode(&html.to_string()))
+            Ok(url_decode(&String::from_utf16_lossy(&html)))
         }
     }
 }
@@ -107,6 +107,37 @@ fn parse_error(doc: &IXMLDOMDocument2, what: &str) -> Error {
     let reason = unsafe { doc.parseError().and_then(|e| e.reason()) };
     Error::msg(format!(
         "{what}を読めません: {}",
-        reason.map(|r| r.to_string()).unwrap_or_default().trim()
+        reason
+            .map(|r| String::from_utf16_lossy(&r))
+            .unwrap_or_default()
+            .trim()
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 申請用総合ソフトが無い環境でも、MSXML から受け取る文字列の変換を確かめる。
+    #[test]
+    fn 描画結果と失敗の理由を文字列で受け取れる() {
+        let path = std::env::temp_dir().join(format!("touki-msxml-{}.xsl", std::process::id()));
+        std::fs::write(
+            &path,
+            r#"<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+<xsl:output method="text"/>
+<xsl:template match="/"><xsl:value-of select="/*"/></xsl:template>
+</xsl:stylesheet>"#,
+        )
+        .unwrap();
+        let sheet = Stylesheet::load(&path);
+        std::fs::remove_file(&path).unwrap();
+        let sheet = sheet.unwrap();
+
+        assert_eq!(sheet.render("<a>申請𠮷%20欄</a>").unwrap(), "申請𠮷 欄");
+
+        let message = sheet.render("<a>").unwrap_err().to_string();
+        let reason = message.strip_prefix("申請書を読めません: ").unwrap();
+        assert!(!reason.is_empty());
+    }
 }
