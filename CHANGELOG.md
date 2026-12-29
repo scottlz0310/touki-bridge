@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- 申請書の下書き ZIP を作成する Windows アプリと MCP サーバー。
+- Rust の品質検査、共有 lint、Codecov、Renovate、リリース用ワークフロー。
+
+### Changed
+
+### Fixed
+
+- 下書き一覧を、申請番号が空で作成中の案件が 1 件だけ入った ZIP に限定。
+- 同じ物件の削除指定が重なっても別の物件を削除せず、単一欄の複製を拒否するように修正。
+- 相対パスで指定した下書きの保存先を、画面と相談用の MCP サーバーで統一。
+
+### Removed

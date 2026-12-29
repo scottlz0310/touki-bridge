@@ -1,0 +1,3 @@
+[tools]
+"github:taiki-e/cargo-llvm-cov" = "0.9.4"
+lefthook = "2.3.3"

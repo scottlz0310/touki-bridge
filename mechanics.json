@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "values": [
+    {
+      "name": "取り込みファイルのバージョン",
+      "group": "取り込みファイル",
+      "value": "1.0.0.0",
+      "source": "SC_02_F602.ImportFile 0x529a08（0.0.0.0 以外を受け付ける）と本体が書き出すファイル"
+    },
+    {
+      "name": "拒否されるバージョン（体験版）",
+      "group": "取り込みファイル",
+      "value": "0.0.0.0",
+      "source": "SC_02_F602.ImportFile 0x529a08"
+    },
+    {
+      "name": "データ種類",
+      "group": "取り込みファイル",
+      "value": "申請データ",
+      "source": "SC_02_F602.ImportShinseiDataIsshiki 0x529c40"
+    },
+    {
+      "name": "ファイル名の文字コード",
+      "group": "取り込みファイル",
+      "value": "Shift_JIS",
+      "source": "SC_02_F602.ImportFile 0x529a08, Utility.ExtractZipFile 0x4692f4"
+    },
+    {
+      "name": "下書きの処理状況",
+      "group": "取り込みファイル",
+      "value": 1,
+      "source": "ShoriJokyoKubun.SakuseiChu, SC_02_F202.SaveIchijiHozon 0x4aa5f0"
+    },
+    {
+      "name": "申請書区分（通常）",
+      "group": "取り込みファイル",
+      "value": 1,
+      "source": "ShinseishoKubun.Tsujo, SetInfoToShinseiAnkenDTO 0x41aeac"
+    },
+    {
+      "name": "申請書区分（事前通知に基づく申出書）",
+      "group": "取り込みファイル",
+      "value": 4,
+      "source": "ShinseishoKubun.Jizen, SetInfoToShinseiAnkenDTO 0x41aeac"
+    },
+    {
+      "name": "件名の最大文字数",
+      "group": "文字の決まり",
+      "value": 30,
+      "unit": "文字",
+      "source": "SC_02_F202.InitializeComponent 0x4b8a98"
+    },
+    {
+      "name": "納付用の氏名フリガナの最大文字数",
+      "group": "文字の決まり",
+      "value": 24,
+      "unit": "文字",
+      "source": "SC_02_F202.InitializeComponent 0x4b8a98"
+    },
+    {
+      "name": "様式一覧のリリース番号",
+      "group": "様式",
+      "value": 93,
+      "source": "様式/申請書分類.xml"
+    },
+    {
+      "name": "様式一覧の件数",
+      "group": "様式",
+      "value": 481,
+      "unit": "件",
+      "source": "様式/申請書分類.xml"
+    },
+    {
+      "name": "廃止分を除いた件数",
+      "group": "様式",
+      "value": 465,
+      "unit": "件",
+      "source": "様式/申請書分類.xml, Resources/HaishiYoshikiJohoData.csv, Utility.CheckHaishiYoshiki 0x472ac0"
+    },
+    {
+      "name": "下書きを作れる件数",
+      "group": "様式",
+      "value": 455,
+      "unit": "件",
+      "source": "様式/申請書分類.xml（取下書を除く）"
+    },
+    {
+      "name": "画面制御（通常の編集画面）",
+      "group": "様式",
+      "value": "0",
+      "source": "SC_02_F202.ShowShinseisho 0x4a9c80, Utility.XmlToHtml 0x468bd0"
+    },
+    {
+      "name": "登記所一覧の種類",
+      "group": "登記所",
+      "value": 6,
+      "unit": "種類",
+      "source": "TokishoKubun, TokishoRepository.FindByTokishoKubun 0x425854"
+    },
+    {
+      "name": "管轄情報識別（登記事項）",
+      "group": "登記所",
+      "value": "01",
+      "source": "HM0500000100001 Script.js"
+    },
+    {
+      "name": "管轄情報識別（図面）",
+      "group": "登記所",
+      "value": "03",
+      "source": "HM0500000100001 Script.js"
+    },
+    {
+      "name": "管轄情報識別（地図・管轄と宛先が同じ）",
+      "group": "登記所",
+      "value": "02",
+      "source": "HM0500000100001 Script.js"
+    },
+    {
+      "name": "管轄情報識別（地図・管轄と宛先が違う）",
+      "group": "登記所",
+      "value": "03",
+      "source": "HM0500000100001 Script.js"
+    },
+    {
+      "name": "更新日時の書き方",
+      "group": "取り込みファイル",
+      "value": "yyyy/MM/dd HH:mm:ss",
+      "source": "SetInfoToShinseiAnkenDTO 0x41aeac"
+    },
+    {
+      "name": "1つの案件ファイルに入る案件数",
+      "group": "取り込みファイル",
+      "value": 1,
+      "unit": "件",
+      "source": "ShinseiAnkenRepository.Import 0x41cff0"
+    },
+    {
+      "name": "画面を開くと空白に変わる文字",
+      "group": "文字の決まり",
+      "value": "+（半角）",
+      "source": "Utility.XmlToHtml 0x468bd0"
+    },
+    {
+      "name": "画面を開くと別の文字に変わる並び",
+      "group": "文字の決まり",
+      "value": "%41・%u767B など",
+      "source": "Utility.XmlToHtml 0x468bd0"
+    },
+    {
+      "name": "保存で取り除かれる文字",
+      "group": "文字の決まり",
+      "value": "0x00〜0x1F と 0x7F（改行を除く）",
+      "source": "Utility.RemoveSeigyoMoji 0x46d958"
+    },
+    {
+      "name": "地積・床面積の小数点",
+      "group": "文字の決まり",
+      "value": "・",
+      "source": "SC_02_F202.ReplaceChuten 0x4b2498"
+    },
+    {
+      "name": "小書きカナを大書きに直す組",
+      "group": "文字の決まり",
+      "value": 12,
+      "unit": "組",
+      "source": "SC_02_F202ViewData.createOmoji 0x4e1ba0"
+    },
+    {
+      "name": "代表様式の数",
+      "group": "様式",
+      "value": 8,
+      "unit": "件",
+      "source": "TetsuzukiIdZipUtility.GetDaihyoYoshikiID 0x466dc0"
+    },
+    {
+      "name": "代表様式を決める手続IDの先頭",
+      "group": "様式",
+      "value": 7,
+      "unit": "文字",
+      "source": "TetsuzukiIdZipUtility.GetDaihyoYoshikiID 0x466dc0"
+    },
+    {
+      "name": "登記所コードの桁数",
+      "group": "登記所",
+      "value": 4,
+      "unit": "桁",
+      "source": "TokishoRepository.Upgrade 0x425b9c"
+    },
+    {
+      "name": "証明サービスセンターコードの桁数",
+      "group": "登記所",
+      "value": 6,
+      "unit": "桁",
+      "source": "ServiceCenterRepository.Upgrade 0x416100"
+    }
+  ]
+}

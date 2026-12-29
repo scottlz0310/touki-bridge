@@ -1,0 +1,17 @@
+//! 申請用総合ソフトの様式を読み取り、取り込み用の下書きを作る橋渡し。
+
+pub mod archive;
+pub mod catalog;
+pub mod chat;
+pub mod draft;
+pub mod error;
+pub mod export_reader;
+pub mod form;
+pub mod install;
+pub mod mcp;
+pub mod msxml;
+pub mod rules;
+pub mod settings;
+pub mod tools;
+pub mod ui;
+pub mod xml;

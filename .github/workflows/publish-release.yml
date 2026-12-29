@@ -1,0 +1,13 @@
+name: Publish Release
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  publish:
+    uses: scottlz0310/release-automate/.github/workflows/reusable-publish-release.yml@v3
+    permissions:
+      contents: write
+    with:
+      commit_message_prefix: "chore(release): "
