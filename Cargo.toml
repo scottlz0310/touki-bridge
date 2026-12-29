@@ -15,7 +15,7 @@ encoding_rs = "0.8"
 image = { version = "0.25", default-features = false, features = ["png"] }
 quick-xml = "0.42"
 scraper = "0.25"
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 thiserror = "2"
 unicode-normalization = "0.1"
 zip = { version = "9", default-features = false, features = ["deflate"] }
