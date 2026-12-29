@@ -31,7 +31,7 @@ impl Bridge {
     pub fn new(install: Install, drafts: PathBuf) -> Result<Self> {
         Ok(Self {
             catalog: Catalog::load(&install)?,
-            offices: Offices::load(&install)?,
+            offices: Offices::load(&install, Local::now().date_naive())?,
             examples: examples(&install)?,
             library: FormLibrary::new(install)?,
             drafts,
