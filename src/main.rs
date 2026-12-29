@@ -77,7 +77,8 @@ fn 保存先を起動場所で確定して相談用の別プロセスにも渡�
     let expected = std::env::current_dir().unwrap().join(relative);
     let (_, options) = parse(&["--drafts".into(), relative.into()]).unwrap();
     assert_eq!(options.drafts.as_ref(), Some(&expected));
-    let config = touki_bridge::chat::mcp_config("bridge.exe".as_ref(), options.drafts.as_deref());
+    let config =
+        touki_bridge::registration::mcp_config("bridge.exe".as_ref(), options.drafts.as_deref());
     let args = config["mcpServers"]["shinsei"]["args"]
         .as_array()
         .unwrap()

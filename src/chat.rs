@@ -8,8 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use serde_json::{Value, json};
 
 use crate::error::{Error, IoContext, Result};
-
-const SERVER: &str = "shinsei";
+use crate::registration::{SERVER, mcp_config};
 
 const SYSTEM_PROMPT: &str = "あなたは、法務省の「申請用総合ソフト」を使う人を手伝う案内役です。\
 相手は登記や供託などの手続に詳しくありません。やさしい日本語で、短く答えてください。\n\
@@ -53,15 +52,6 @@ pub fn find_claude() -> Option<PathBuf> {
         .flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
         .map(|dir| dir.join("claude.exe"));
     standard.into_iter().chain(on_path).find(|p| p.is_file())
-}
-
-/// 外部の AI アプリに登録するときの設定。
-pub fn mcp_config(exe: &Path, drafts: Option<&Path>) -> Value {
-    let mut args = vec![json!("--mcp")];
-    if let Some(dir) = drafts {
-        args.extend([json!("--drafts"), json!(dir)]);
-    }
-    json!({"mcpServers": {SERVER: {"type": "stdio", "command": exe, "args": args}}})
 }
 
 pub struct Launch<'a> {
