@@ -7,6 +7,7 @@ pub mod draft;
 pub mod error;
 pub mod export_reader;
 pub mod form;
+pub mod import_guide;
 pub mod install;
 pub mod mcp;
 pub mod msxml;

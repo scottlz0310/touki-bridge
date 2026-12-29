@@ -7,8 +7,9 @@ use eframe::egui::{self, RichText, ScrollArea};
 use super::theme;
 use crate::error::{Error, IoContext, Result};
 use crate::export_reader::{self, Case};
+use crate::import_guide::IMPORT_STEPS;
 use crate::install::Install;
-use crate::tools::{IMPORT_STEPS, drafts_dir};
+use crate::settings::drafts_dir;
 
 const LIST_LIMIT: usize = 30;
 

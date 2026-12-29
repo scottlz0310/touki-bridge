@@ -12,28 +12,13 @@ use crate::error::{Error, Result};
 use crate::export_reader;
 use crate::form::access::{is_protected, repeat_paths};
 use crate::form::{Field, Form, FormLibrary, Kind, parse_path};
+use crate::import_guide::how_to_import;
 use crate::install::Install;
 
 const SEARCH_LIMIT: usize = 25;
 const OFFICE_LIMIT: usize = 40;
 /// 一度に返す欄の一覧の上限。大きな様式は section で絞って読む。
 const FORM_TEXT_LIMIT: usize = 24_000;
-
-pub const IMPORT_STEPS: [&str; 5] = [
-    "申請用総合ソフトを開き、メニューの「ファイル」から「データの取り込み」を選びます。",
-    "①で「申請データ一式」を選び、②の「参照」で下書きファイルを指定します。",
-    "③の「データの取り込み」を押し、確認の画面で「OK」を押します。",
-    "一覧に増えた「作成中」の行を選んで「編集」を開き、内容をすべて見直します。",
-    "正しければ「完了」を押します。添付・署名・送信・納付は、続けてご自身で行ってください。",
-];
-
-/// 下書きの保存先。
-pub fn drafts_dir() -> Result<PathBuf> {
-    Ok(dirs::document_dir()
-        .ok_or_else(|| Error::msg("ドキュメントフォルダーが分かりません"))?
-        .join("申請ブリッジ")
-        .join("下書き"))
-}
 
 pub struct Bridge {
     library: FormLibrary,
@@ -259,14 +244,6 @@ fn titles(examples: &[&Example]) -> String {
         .iter()
         .map(|e| format!("- {}：{}\n", e.group, e.title))
         .collect()
-}
-
-pub fn how_to_import() -> String {
-    let mut out = String::from("取り込みの手順（本人が操作します）:\n");
-    for (index, step) in IMPORT_STEPS.iter().enumerate() {
-        let _ = writeln!(out, "{}. {step}", index + 1);
-    }
-    out
 }
 
 fn notes_for(procedure: &Procedure) -> Vec<&'static str> {
