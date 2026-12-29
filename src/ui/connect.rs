@@ -3,19 +3,18 @@
 use eframe::egui::{self, RichText, ScrollArea};
 
 use super::theme;
-use crate::registration::{Guide, guides};
+use crate::error::Result;
+use crate::registration::{Guide, guides, this_app};
 
 pub struct Connect {
-    guides: Vec<Guide>,
+    guides: Result<Vec<Guide>>,
     copied: Option<usize>,
 }
 
 impl Connect {
     pub fn new() -> Self {
         Self {
-            guides: std::env::current_exe()
-                .map(|exe| guides(&exe))
-                .unwrap_or_default(),
+            guides: this_app().map(|exe| guides(&exe)),
             copied: None,
         }
     }
@@ -31,7 +30,15 @@ impl Connect {
                 "つないだ AI にも、申請の送信や署名はできません。入力した内容は、その AI の提供元に送られます。",
             ));
             ui.add_space(8.0);
-            for (index, guide) in self.guides.iter().enumerate() {
+            let guides = match &self.guides {
+                Ok(guides) => guides,
+                Err(error) => {
+                    let text = format!("登録の内容を用意できません。{error}");
+                    ui.label(RichText::new(text).color(theme::ALERT));
+                    return;
+                }
+            };
+            for (index, guide) in guides.iter().enumerate() {
                 theme::outlined_card().show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
@@ -49,5 +56,28 @@ impl Connect {
                 });
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::Error;
+
+    #[test]
+    fn 登録の内容を用意できなければ理由を出す() {
+        let mut connect = Connect {
+            guides: Err(Error::msg("場所が分かりません")),
+            copied: None,
+        };
+        let mut output = egui::Context::default().run_ui(egui::RawInput::default(), |ui| {
+            connect.show(ui);
+        });
+        output.textures_delta.clear();
+        let shown = output.shapes.iter().any(|s| {
+            matches!(&s.shape, egui::Shape::Text(t)
+                if t.galley.text() == "登録の内容を用意できません。場所が分かりません")
+        });
+        assert!(shown);
     }
 }

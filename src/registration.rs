@@ -1,11 +1,18 @@
 //! 橋渡しの機能を AI アプリに登録するための設定と案内。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::error::{IoContext, Result};
+
 /// AI アプリに登録するときの名前。
 pub const SERVER: &str = "shinsei";
+
+/// 登録する、このアプリ自身の場所。
+pub fn this_app() -> Result<PathBuf> {
+    std::env::current_exe().context("このアプリの場所が分かりません")
+}
 
 /// `drafts` は、下書きの保存先を標準から変えるときだけ渡す。
 pub fn mcp_config(exe: &Path, drafts: Option<&Path>) -> Value {
