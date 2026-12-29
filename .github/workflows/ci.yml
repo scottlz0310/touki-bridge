@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: scottlz0310/.github/actions/workflow-lint@a5ce440a0032560375b8470b3cdd3ec76c3e6a66 # v2.2.0
+      - uses: scottlz0310/.github/actions/data-lint@a5ce440a0032560375b8470b3cdd3ec76c3e6a66 # v2.2.0
+      - uses: scottlz0310/.github/actions/format-lint@a5ce440a0032560375b8470b3cdd3ec76c3e6a66 # v2.2.0
+
+  ci:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          version: 2026.12.21
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --locked
+      - name: Run tests with coverage
+        run: cargo llvm-cov --locked --lcov --output-path target/lcov.info
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          use_oidc: true
+          files: target/lcov.info
+          disable_search: true

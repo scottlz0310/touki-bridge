@@ -1,0 +1,17 @@
+name: Prepare Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_version:
+        description: "Release version (e.g. 1.0.0)"
+        required: true
+        type: string
+
+jobs:
+  prepare:
+    uses: scottlz0310/release-automate/.github/workflows/reusable-prepare-release.yml@v3
+    secrets: inherit
+    with:
+      target_version: ${{ inputs.target_version }}
+      bump_strategy: rust

@@ -35,11 +35,31 @@
 
 ## 開発
 
+Windows で Rust（rustup、MSVC の C++ ビルドツール）、mise、Docker を用意します。
+Rust の版とコンポーネントは `rust-toolchain.toml`、開発ツールは `mise.toml` で管理します。
+設定を確認してから次を実行してください。mise をシェルで有効化していない場合は、以下のように `mise exec --` を使います。
+コミット時の共有 lint には Docker の起動が必要です。
+
 ```sh
+mise trust
+mise install
+mise exec -- lefthook install
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy --locked --all-targets -- -D warnings
+cargo build --locked
+cargo test --locked
+mise exec -- cargo llvm-cov --locked --lcov --output-path target/lcov.info
 ```
 
 `tests/all_forms.rs` は、インストール済みの申請用総合ソフトの全様式を使います。ソフトが無い PC では何もせず成功します。
 仕組みの根拠は [MECHANICS.md](MECHANICS.md) にあります。
+
+## リリース
+
+GitHub Actions の Secrets にリリース用 GitHub App の `RELEASE_BOT_CLIENT_ID` と `RELEASE_BOT_PRIVATE_KEY` を登録します。
+Prepare Release にバージョンを指定し、生成された PR を確認します。
+マージ時にコミットの件名が `chore(release): ` で始まると、Publish Release が GitHub Release を作成します。実行ファイルの添付は行いません。
+
+## ライセンス
+
+[MIT License](LICENSE)
