@@ -40,6 +40,12 @@ pub fn normalize_payer(name: &str) -> String {
     to_full_width(name.trim())
         .chars()
         .map(|c| match c {
+            'ａ'..='ｚ' => char::from_u32(c as u32 - 0x20).unwrap_or(c),
+            'ぁ'..='ゖ' => char::from_u32(c as u32 + 0x60).unwrap_or(c),
+            other => other,
+        })
+        // ひらがなの小書き文字もそろうように、カナへ変えた後で大きい文字に直す。
+        .map(|c| match c {
             'ァ' => 'ア',
             'ィ' => 'イ',
             'ゥ' => 'ウ',
@@ -52,15 +58,6 @@ pub fn normalize_payer(name: &str) -> String {
             'ヮ' => 'ワ',
             'ヵ' => 'カ',
             'ヶ' => 'ケ',
-            'ａ'..='ｚ' => char::from_u32(c as u32 - 0x20).unwrap_or(c),
-            'ぁ'..='ゖ' => char::from_u32(c as u32 + 0x60).unwrap_or(c),
-            other => other,
-        })
-        // ひらがなの小書き文字も上の変換でカナの小書きになるため、もう一度そろえる。
-        .map(|c| match c {
-            'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ッ' | 'ャ' | 'ュ' | 'ョ' => {
-                char::from_u32(c as u32 + 1).unwrap_or(c)
-            }
             other => other,
         })
         .collect()
@@ -100,6 +97,10 @@ mod tests {
             ("キャッスル", "キヤツスル"),
             ("きゃっする", "キヤツスル"),
             ("abc1", "ＡＢＣ１"),
+            ("ぁぃぅぇぉっゃゅょゎゕゖ", "アイウエオツヤユヨワカケ"),
+            ("ァィゥェォッャュョヮヵヶ", "アイウエオツヤユヨワカケ"),
+            ("ｧｨｩｪｫｯｬｭｮ", "アイウエオツヤユヨ"),
+            ("ゔ", "ヴ"),
         ];
         for (input, expected) in cases {
             let mut errors = Vec::new();
