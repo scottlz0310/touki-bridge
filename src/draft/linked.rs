@@ -1,9 +1,9 @@
 //! 元のソフトなら画面操作に連動して埋まる欄（登記所・管轄・入力方法）を、同じ規則で埋める。
 
 use super::{Editor, Request, descend};
-use crate::catalog::{OfficeKind, Offices};
 use crate::error::Result;
 use crate::form::{Field, Form, Kind, parse_path};
+use crate::offices::{OfficeKind, Offices};
 use crate::xml::Element;
 
 const LAND_CERTIFICATE_ID: &str = "HM0500000100001";
@@ -232,12 +232,6 @@ impl Editor<'_> {
     }
 }
 
-impl OfficeKind {
-    fn code(self) -> &'static str {
-        Self::ALL[self as usize].1
-    }
-}
-
 fn certificate_code(item: &Element, destination: &str) -> &'static str {
     let kind = item
         .child("請求種類")
@@ -280,13 +274,6 @@ mod tests {
                 expected,
                 "{kind} {office}"
             );
-        }
-    }
-
-    #[test]
-    fn 種類から様式の提出先の番号に戻せる() {
-        for (kind, code, ..) in OfficeKind::ALL {
-            assert_eq!(kind.code(), code);
         }
     }
 }

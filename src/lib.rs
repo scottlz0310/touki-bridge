@@ -14,6 +14,7 @@ pub mod import_guide;
 pub mod install;
 pub mod mcp;
 pub mod msxml;
+pub mod offices;
 pub mod registration;
 pub mod rules;
 pub mod settings;

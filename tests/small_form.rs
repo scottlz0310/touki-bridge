@@ -6,10 +6,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
 use serde_json::json;
 use touki_bridge::archive::{self, Archive};
-use touki_bridge::catalog::{Catalog, OfficeKind, Offices};
+use touki_bridge::catalog::Catalog;
 use touki_bridge::draft::{self, Addition, Checked, Request};
 use touki_bridge::form::FormLibrary;
 use touki_bridge::install::Install;
+use touki_bridge::offices::{OfficeKind, Offices};
 use touki_bridge::tools::Bridge;
 use touki_bridge::xml::{Document, Element};
 

@@ -2,12 +2,13 @@
 
 use chrono::Local;
 use touki_bridge::archive::Archive;
-use touki_bridge::catalog::{Catalog, Offices};
+use touki_bridge::catalog::Catalog;
 use touki_bridge::draft::{self, Request, is_office_field};
 use touki_bridge::export_reader;
 use touki_bridge::form::access::is_protected;
 use touki_bridge::form::{Field, FormLibrary, Kind, parse_path};
 use touki_bridge::install::Install;
+use touki_bridge::offices::Offices;
 use touki_bridge::rules::Charset;
 
 const THREADS: usize = 6;

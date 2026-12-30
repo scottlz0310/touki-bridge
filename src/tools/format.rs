@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use crate::catalog::{Catalog, Office, Procedure, ServiceCenter};
+use crate::catalog::{Catalog, Procedure};
 use crate::draft::{Checked, is_office_field, office_kind};
 use crate::error::{Error, Result};
 use crate::examples::Example;
@@ -11,6 +11,7 @@ use crate::export_reader::Case;
 use crate::form::access::{is_protected, repeat_paths};
 use crate::form::{Field, Form, Kind, parse_path};
 use crate::import_guide::how_to_import;
+use crate::offices::{Office, ServiceCenter};
 
 const SEARCH_LIMIT: usize = 25;
 const OFFICE_LIMIT: usize = 40;

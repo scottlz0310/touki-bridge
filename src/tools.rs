@@ -11,7 +11,7 @@ use serde_json::Value;
 pub use schema::definitions;
 use schema::{flag, parse_request, required, text};
 
-use crate::catalog::{Catalog, OfficeKind, Offices};
+use crate::catalog::Catalog;
 use crate::draft::{self, Checked};
 use crate::error::{Error, Result};
 use crate::examples::{self, Example};
@@ -19,6 +19,7 @@ use crate::export_reader;
 use crate::form::FormLibrary;
 use crate::import_guide::how_to_import;
 use crate::install::Install;
+use crate::offices::{OfficeKind, Offices};
 
 pub struct Bridge {
     library: FormLibrary,
@@ -66,18 +67,9 @@ impl Bridge {
     fn find_office(&self, args: &Value) -> Result<String> {
         let query = text(args, "query");
         let label = text(args, "kind");
-        let hit = |prefecture: &str, name: &str, code: &str| {
-            query
-                .split_whitespace()
-                .all(|w| prefecture.contains(w) || name.contains(w) || code == w)
-        };
         let rows: Vec<String> = if label == "証明サービスセンター" {
-            self.offices
-                .centers
-                .iter()
-                .filter(|c| hit(&c.prefecture, &c.name, &c.code))
-                .map(format::center)
-                .collect()
+            let found = self.offices.search_centers(query);
+            found.into_iter().map(format::center).collect()
         } else {
             let kind = OfficeKind::from_label(label).ok_or_else(|| {
                 Error::msg(format!(
@@ -85,12 +77,8 @@ impl Bridge {
                     OfficeKind::ALL.map(|k| k.3).join(" / ")
                 ))
             })?;
-            self.offices
-                .list(kind)
-                .iter()
-                .filter(|o| hit(&o.prefecture, &o.name, &o.code))
-                .map(format::office)
-                .collect()
+            let found = self.offices.search(kind, query);
+            found.into_iter().map(format::office).collect()
         };
         Ok(format::offices(rows))
     }

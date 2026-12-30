@@ -8,12 +8,13 @@ use std::collections::{BTreeMap, HashSet};
 
 pub use linked::{is_office_field, office_kind};
 
-use crate::catalog::{Catalog, Offices};
+use crate::catalog::Catalog;
 use crate::error::{Error, Result};
 use crate::form::access::{guard, repeat_paths};
 use crate::form::{
     Field, Form, FormLibrary, Kind, Step, format_path, generic, parse_path, property_label,
 };
+use crate::offices::Offices;
 use crate::rules::case_info::{check_payer, check_title};
 use crate::rules::{strip_controls, to_full_width};
 use crate::xml::{Document, Element};
