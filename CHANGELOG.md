@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-30
+
 ### Fixed
 
 - 「申請用総合ソフトを開く」を押すと、申請用総合ソフトではなくドキュメントフォルダーが開く不具合を修正。
@@ -33,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 同じ物件の削除指定が重なっても別の物件を削除せず、単一欄の複製を拒否するように修正。
 - 相対パスで指定した下書きの保存先を、画面と相談用の MCP サーバーで統一。
 
-[Unreleased]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/scottlz0310/touki-bridge/releases/tag/v0.1.0

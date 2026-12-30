@@ -1,6 +1,6 @@
 [package]
 name = "touki-bridge"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.95"
 description = "申請用総合ソフトを変更せずに、LLM から下書きを作れるようにする橋渡しアプリ"
