@@ -2,9 +2,9 @@
 
 use serde_json::{Value, json};
 
-use crate::catalog::OfficeKind;
 use crate::draft::{Addition, Request};
 use crate::error::{Error, Result};
+use crate::offices::OfficeKind;
 use crate::rules::case_info::{PAYER_MAX, TITLE_MAX};
 
 pub(super) fn text<'a>(args: &'a Value, key: &str) -> &'a str {
