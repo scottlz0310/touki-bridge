@@ -11,9 +11,10 @@ use serde_json::Value;
 pub use schema::definitions;
 use schema::{flag, parse_request, required, text};
 
-use crate::catalog::{Catalog, Example, OfficeKind, Offices, examples};
+use crate::catalog::{Catalog, OfficeKind, Offices};
 use crate::draft::{self, Checked};
 use crate::error::{Error, Result};
+use crate::examples::{self, Example};
 use crate::export_reader;
 use crate::form::FormLibrary;
 use crate::import_guide::how_to_import;
@@ -32,7 +33,7 @@ impl Bridge {
         Ok(Self {
             catalog: Catalog::load(&install)?,
             offices: Offices::load(&install, Local::now().date_naive())?,
-            examples: examples(&install)?,
+            examples: examples::load(&install)?,
             library: FormLibrary::new(install)?,
             drafts,
         })
@@ -45,7 +46,10 @@ impl Bridge {
                 &self.catalog.search(text(args, "query")),
             )),
             "get_form" => self.get_form(required(args, "procedure_id")?, text(args, "section")),
-            "writing_examples" => Ok(self.writing_examples(text(args, "query"))),
+            "writing_examples" => Ok(format::examples(
+                &examples::search(&self.examples, text(args, "query")),
+                &self.examples,
+            )),
             "find_office" => self.find_office(args),
             "check_draft" => Ok(format::report(&self.check(args)?)),
             "create_draft" => self.create(args),
@@ -57,19 +61,6 @@ impl Bridge {
 
     fn get_form(&self, id: &str, section: &str) -> Result<String> {
         format::form(self.catalog.get(id)?, &self.library.load(id)?, section)
-    }
-
-    fn writing_examples(&self, query: &str) -> String {
-        let hits: Vec<&Example> = self
-            .examples
-            .iter()
-            .filter(|e| {
-                query
-                    .split_whitespace()
-                    .all(|w| e.title.contains(w) || e.group.contains(w))
-            })
-            .collect();
-        format::examples(&hits, &self.examples)
     }
 
     fn find_office(&self, args: &Value) -> Result<String> {

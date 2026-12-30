@@ -7,6 +7,7 @@ pub mod conversation;
 pub mod draft;
 pub mod draft_list;
 pub mod error;
+pub mod examples;
 pub mod export_reader;
 pub mod form;
 pub mod import_guide;
