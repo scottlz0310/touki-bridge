@@ -1,12 +1,11 @@
-//! 手続の一覧・登記所の一覧・記載例。すべて申請用総合ソフトに同梱のデータから読む。
+//! 手続の一覧・登記所の一覧。すべて申請用総合ソフトに同梱のデータから読む。
 
 use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDate;
 use unicode_normalization::UnicodeNormalization;
 
-use crate::archive::decode_text;
-use crate::error::{Error, IoContext, Result};
+use crate::error::{Error, Result};
 use crate::install::Install;
 use crate::xml::{Document, Element};
 
@@ -32,8 +31,8 @@ pub struct Catalog {
 
 impl Catalog {
     pub fn load(install: &Install) -> Result<Self> {
-        let doc = Document::parse(&read_text(install, "様式/申請書分類.xml")?)?;
-        let abolished = abolished(&read_text(install, "Resources/HaishiYoshikiJohoData.csv")?);
+        let doc = Document::parse(&install.read_text("様式/申請書分類.xml")?)?;
+        let abolished = abolished(&install.read_text("Resources/HaishiYoshikiJohoData.csv")?);
         let mut procedures = Vec::new();
         collect(&doc.root, &mut Vec::new(), &mut procedures);
         procedures.retain(|p| !abolished.contains(&p.id));
@@ -204,16 +203,12 @@ impl Offices {
         let today = today.format("%Y%m%d").to_string();
         let mut lists = HashMap::new();
         for (kind, _, dir, _) in OfficeKind::ALL {
-            let text = read_text(
-                install,
-                &format!("Resources/Site_inf/{dir}/site_information.csv"),
-            )?;
+            let text =
+                install.read_text(&format!("Resources/Site_inf/{dir}/site_information.csv"))?;
             lists.insert(kind, parse_offices(&text, &today));
         }
-        let text = read_text(
-            install,
-            "Resources/Site_inf/information_sc/service_center_information.csv",
-        )?;
+        let text = install
+            .read_text("Resources/Site_inf/information_sc/service_center_information.csv")?;
         Ok(Self {
             lists,
             centers: parse_centers(&text, &today),
@@ -288,43 +283,6 @@ fn parse_centers(csv: &str, today: &str) -> Vec<ServiceCenter> {
         })
         .filter(|c| c.for_real_estate || c.for_commercial)
         .collect()
-}
-
-/// 「登記すべき事項」の記載例。
-pub struct Example {
-    pub group: String,
-    pub title: String,
-    pub body: String,
-}
-
-pub fn examples(install: &Install) -> Result<Vec<Example>> {
-    let doc = Document::parse(&read_text(install, "Resources/SakuseiRei.xml")?)?;
-    let groups: HashMap<String, String> = doc
-        .root
-        .elements()
-        .filter(|e| e.name == "SHUBETSU")
-        .filter_map(|e| Some((e.child("TABLEID")?.text(), e.child("SHUBETSUNAME")?.text())))
-        .collect();
-    Ok(doc
-        .root
-        .elements()
-        .filter_map(|e| {
-            let title = e.child("REINAME")?.text();
-            Some(Example {
-                group: groups.get(&e.name)?.clone(),
-                title: title
-                    .trim_start_matches(|c: char| c.is_ascii_digit() || c == '-')
-                    .to_owned(),
-                body: e.child("REIVALUE")?.text().replace("\r\n", "\n"),
-            })
-        })
-        .collect())
-}
-
-fn read_text(install: &Install, relative: &str) -> Result<String> {
-    let bytes = std::fs::read(install.path(relative))
-        .context(format!("申請用総合ソフトの {relative} を読めません"))?;
-    Ok(decode_text(&bytes))
 }
 
 #[cfg(test)]

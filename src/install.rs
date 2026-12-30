@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::error::{Error, Result};
+use crate::archive::decode_text;
+use crate::error::{Error, IoContext, Result};
 
 pub const EXE_NAME: &str = "ShinseiyoSogoSoft.exe";
 const FORMS_INDEX: &str = "様式/申請書分類.xml";
@@ -54,6 +55,13 @@ impl Install {
 
     pub fn path(&self, relative: &str) -> PathBuf {
         self.dir.join(relative)
+    }
+
+    /// 同梱の文書を読む。文字コードは UTF-8 と Shift_JIS が混在している。
+    pub fn read_text(&self, relative: &str) -> Result<String> {
+        let bytes = std::fs::read(self.path(relative))
+            .context(format!("申請用総合ソフトの {relative} を読めません"))?;
+        Ok(decode_text(&bytes))
     }
 
     /// スタートメニューにある正規の起動用ショートカット。
