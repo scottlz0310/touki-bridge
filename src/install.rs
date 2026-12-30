@@ -58,10 +58,23 @@ impl Install {
 
     /// スタートメニューにある正規の起動用ショートカット。
     pub fn shortcut() -> Option<PathBuf> {
-        let path = dirs::config_dir()?
-            .join("Microsoft/Windows/Start Menu/Programs/法務省/申請用総合ソフト.appref-ms");
+        let path = shortcut_in(&dirs::config_dir()?);
         path.is_file().then_some(path)
     }
+}
+
+/// explorer は「/」の混ざった場所を渡すとドキュメントを開いてしまうため、要素ごとにつなぐ。
+fn shortcut_in(config: &Path) -> PathBuf {
+    [
+        "Microsoft",
+        "Windows",
+        "Start Menu",
+        "Programs",
+        "法務省",
+        "申請用総合ソフト.appref-ms",
+    ]
+    .iter()
+    .fold(config.to_path_buf(), |path, part| path.join(part))
 }
 
 fn installed_at(dir: &Path) -> Option<SystemTime> {
@@ -100,6 +113,18 @@ mod tests {
         let text = "<setting name=\"VersionText\" serializeAs=\"String\">\n<value>9.4C</value>";
         assert_eq!(version_text(text).as_deref(), Some("9.4C"));
         assert_eq!(version_text("<x/>"), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn 起動用ショートカットの場所に斜線を混ぜない() {
+        let path = shortcut_in(Path::new(r"C:\設定"));
+        assert_eq!(
+            path.to_str(),
+            Some(
+                r"C:\設定\Microsoft\Windows\Start Menu\Programs\法務省\申請用総合ソフト.appref-ms"
+            )
+        );
     }
 
     #[test]
