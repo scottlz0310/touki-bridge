@@ -7,7 +7,8 @@ use eframe::egui::{self, Align, Color32, Key, Layout, Modifiers, ScrollArea, Tex
 use super::theme;
 use crate::chat::{Launch, Session, find_claude};
 use crate::conversation::{Conversation, Entry, Readiness};
-use crate::error::{Error, IoContext, Result};
+use crate::error::{Error, Result};
+use crate::registration::this_app;
 use crate::settings::{self, Consent};
 
 const EXAMPLES: [&str; 4] = [
@@ -188,7 +189,7 @@ impl Consult {
 fn connect(claude: Option<&Path>, drafts: Option<&Path>, ctx: &egui::Context) -> Result<Session> {
     let claude = claude.ok_or_else(|| Error::msg("Claude Code が見つかりません"))?;
     let work_dir = settings::app_dir()?;
-    let bridge = std::env::current_exe().context("このアプリの場所が分かりません")?;
+    let bridge = this_app()?;
     let ctx = ctx.clone();
     Session::start(
         &Launch {
