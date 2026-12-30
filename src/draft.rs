@@ -3,10 +3,12 @@
 mod linked;
 mod package;
 mod reflect;
+mod writable;
 
 use std::collections::{BTreeMap, HashSet};
 
 pub use linked::{is_office_field, office_kind};
+pub use writable::check_writable;
 
 use crate::catalog::Catalog;
 use crate::error::{Error, Result};
@@ -183,7 +185,7 @@ impl Editor<'_> {
 
     fn write(&mut self, path: &str, value: &str) -> Result<()> {
         let steps = parse_path(path)?;
-        guard(&steps, path)?;
+        let given = path;
         let path = format_path(&steps);
         let pattern = generic(&steps);
         let field = self
@@ -197,16 +199,7 @@ impl Editor<'_> {
                     .iter()
                     .find(|f| parse_path(&f.path).is_ok_and(|s| generic(&s) == pattern))
             });
-        if field.is_some_and(is_office_field) {
-            return Err(Error::msg(format!(
-                "{path} は直接書けません。office_code または service_center_code で指定してください"
-            )));
-        }
-        if field.is_some_and(|f| f.kind == Kind::Hidden) {
-            return Err(Error::msg(format!(
-                "{path} は編集画面で変更できない欄なので書けません"
-            )));
-        }
+        check_writable(given, &steps, field)?;
         let mut value = field.map_or_else(|| strip_controls(value), |f| fit(f, value));
         if steps
             .last()

@@ -4,11 +4,11 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::catalog::{Catalog, Procedure};
-use crate::draft::{Checked, is_office_field, office_kind};
+use crate::draft::{Checked, check_writable, office_kind};
 use crate::error::{Error, Result};
 use crate::examples::Example;
 use crate::export_reader::Case;
-use crate::form::access::{is_protected, repeat_paths};
+use crate::form::access::repeat_paths;
 use crate::form::{Field, Form, Kind, parse_path};
 use crate::import_guide::how_to_import;
 use crate::offices::{Office, ServiceCenter};
@@ -181,9 +181,8 @@ fn describe_fields(form: &Form, section: &str, out: &mut String) -> Result<()> {
     let mut current = String::new();
     for field in &form.fields {
         let steps = parse_path(&field.path)?;
-        if is_protected(&steps)
-            || is_office_field(field)
-            || field.kind == Kind::Hidden
+        // 管轄登記所の名前は書けるが、コードから自動で入るので見せない。
+        if check_writable(&field.path, &steps, Some(field)).is_err()
             || field.path.ends_with("/管轄登記所/管轄登記所名")
         {
             continue;
