@@ -29,7 +29,8 @@ pub(super) fn relay(
     });
     pump(BufReader::new(output), sender, wake);
     let details = details.join().unwrap_or_default();
-    let tail: String = details.lines().rev().take(3).collect::<Vec<_>>().join(" ");
+    let lines: Vec<_> = details.lines().collect();
+    let tail = lines[lines.len().saturating_sub(3)..].join(" ");
     let _ = sender.send(Event::Failed(
         format!("Claude Code が終了しました。{tail}")
             .trim()
@@ -156,6 +157,10 @@ mod tests {
         for (errors, reason) in [
             ("", "Claude Code が終了しました。"),
             ("落ちました\n", "Claude Code が終了しました。落ちました"),
+            (
+                "one\ntwo\nthree\nfour\n",
+                "Claude Code が終了しました。two three four",
+            ),
         ] {
             let (sender, events) = std::sync::mpsc::channel();
             let woken = std::cell::Cell::new(0);
