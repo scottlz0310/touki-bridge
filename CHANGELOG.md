@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- 「申請用総合ソフトを開く」を押すと、申請用総合ソフトではなくドキュメントフォルダーが開く不具合を修正。
+
 ## [0.1.1] - 2026-12-30
 
 ### Fixed
