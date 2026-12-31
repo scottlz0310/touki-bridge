@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - README に、用意するもの、相談から取り込みまでの手順、ほかの AI からの使い方、困ったときの対処を追加。
+- リリース準備のワークフローで、GitHub の自動トークンの権限をなくした。
 
 ## [0.1.2] - 2026-12-30
 
