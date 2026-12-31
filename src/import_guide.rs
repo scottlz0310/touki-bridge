@@ -35,4 +35,12 @@ mod tests {
 "
         );
     }
+
+    #[test]
+    fn 取り込みの手順は_readme_と同じ文にする() {
+        let steps = how_to_import();
+        let (_, steps) = steps.split_once('\n').unwrap();
+        let readme = include_str!("../README.md").replace("\r\n", "\n");
+        assert!(readme.contains(steps), "{steps}");
+    }
 }
