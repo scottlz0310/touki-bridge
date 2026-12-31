@@ -8,6 +8,9 @@ on:
         required: true
         type: string
 
+# 書き込みは呼び出し先が GitHub App のトークンで行うため、GITHUB_TOKEN には何も許可しない。
+permissions: {}
+
 jobs:
   prepare:
     uses: scottlz0310/release-automate/.github/workflows/reusable-prepare-release.yml@b155081b04cae981e8ae3beeb37aa1c024866ea2 # v3
