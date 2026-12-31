@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-31
+
 ### Changed
 
 - README に、用意するもの、相談から取り込みまでの手順、ほかの AI からの使い方、困ったときの対処を追加。
@@ -40,7 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 同じ物件の削除指定が重なっても別の物件を削除せず、単一欄の複製を拒否するように修正。
 - 相対パスで指定した下書きの保存先を、画面と相談用の MCP サーバーで統一。
 
-[Unreleased]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/scottlz0310/touki-bridge/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/scottlz0310/touki-bridge/releases/tag/v0.1.0
